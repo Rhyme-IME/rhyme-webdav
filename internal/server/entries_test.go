@@ -70,3 +70,32 @@ func Test查看词库(t *testing.T) {
 		}
 	}
 }
+
+func Test查看上下文词库(t *testing.T) {
+	text := "A;我们 \t实施\tc=2 d=0 t=0\nA;他们逝世 \t我们\tc=1 d=0 t=0\nA;#NUM \t个\tc=5 d=0 t=0\n" +
+		"S;床前明月光 \t疑是地上霜\tc=4 d=0 t=0\nS;疑是地上霜 \t-\tc=3 d=0 t=0\nA;删除 \t记录\tc=-1 d=0 t=0\n"
+	for query, want := range map[string]string{
+		"":   "（数字）>个 床前明月光>疑是地上霜 疑是地上霜>（到此结束） 我们>实施 他们逝世>我们",
+		"我们": "我们>实施 他们逝世>我们",
+		"逝世": "他们逝世>我们",
+		"数字": "（数字）>个",
+		// 内部标记不参与搜索。
+		"a": "", "A;": "", "#NUM": "",
+	} {
+		found, err := readEntries(strings.NewReader(text), query, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, entry := range found {
+			got = append(got, entry.Code+">"+entry.Text)
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("搜索 %q 得到 %q，应为 %q", query, got, want)
+		}
+	}
+	// 其他词库的编码保持原样。
+	if found, err := readEntries(strings.NewReader(text), "", false); err != nil || found[0].Code != "A;#NUM" {
+		t.Error("其他词库", found, err)
+	}
+}

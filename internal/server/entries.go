@@ -15,7 +15,11 @@ import (
 	"strings"
 )
 
-const entriesPerPage = 100
+const (
+	entriesPerPage = 100
+	// predictName 是万象拼音的上下文词库，编码列存的是上文，不是拼音。
+	predictName = "predict"
+)
 
 // entry 是词库中的一个词。
 type entry struct {
@@ -46,7 +50,7 @@ func (u *ui) entries(w http.ResponseWriter, r *http.Request) {
 	var found []entry
 	if err == nil {
 		defer file.Close()
-		found, err = readEntries(file, form.Get("query"))
+		found, err = readEntries(file, form.Get("query"), form.Get("name") == predictName)
 	}
 	if err != nil {
 		slog.Error("读取词库失败", "path", name, "error", err)
@@ -61,7 +65,8 @@ func (u *ui) entries(w http.ResponseWriter, r *http.Request) {
 }
 
 // readEntries 读取 librime 导出的词库，每行是“编码<Tab>词<Tab>c=次数 d=权重 t=时间”。
-func readEntries(input io.Reader, query string) ([]entry, error) {
+// predict 表示这是万象拼音的上下文词库，编码换成可读的上文。
+func readEntries(input io.Reader, query string, predict bool) ([]entry, error) {
 	query = strings.TrimSpace(query)
 	code := foldCode(query)
 	var found []entry
@@ -80,12 +85,33 @@ func readEntries(input io.Reader, query string) ([]entry, error) {
 		if !ok || count < 0 {
 			continue
 		}
-		if strings.Contains(fields[1], query) || code != "" && strings.Contains(foldCode(fields[0]), code) {
-			found = append(found, entry{Text: fields[1], Code: strings.TrimSpace(fields[0]), Count: count})
+		item := entry{Text: fields[1], Code: strings.TrimSpace(fields[0]), Count: count}
+		if predict {
+			item = readablePredict(item)
+		}
+		if strings.Contains(item.Text, query) || code != "" && strings.Contains(foldCode(item.Code), code) {
+			found = append(found, item)
 		}
 	}
 	slices.SortStableFunc(found, func(a, b entry) int { return cmp.Compare(b.Count, a.Count) })
 	return found, lines.Err()
+}
+
+// readablePredict 去掉上下文词库的内部标记，格式取自万象拼音的 lua/wanxiang/user_predict.lua。
+// “A;”是自动学习的记录，“S;”是手工联想。
+func readablePredict(item entry) entry {
+	if before, ok := strings.CutPrefix(item.Code, "A;"); ok {
+		item.Code = before
+		if before == "#NUM" {
+			item.Code = "（数字）"
+		}
+	} else if before, ok := strings.CutPrefix(item.Code, "S;"); ok {
+		item.Code = before
+		if item.Text == "-" {
+			item.Text = "（到此结束）"
+		}
+	}
+	return item
 }
 
 func commits(value string) (int, bool) {

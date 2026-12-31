@@ -6,7 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
-import { formatSize, formatTime, type Status } from "@/lib/api"
+import { dictionaryTitle, formatSize, formatTime, type Status } from "@/lib/api"
 
 /** 客户端应填写的服务器地址，即去掉网页界面自身路径后的地址。 */
 const server = new URL("..", location.href).href.replace(/\/$/, "")
@@ -62,8 +62,9 @@ export function Devices({ status, onChange }: { status: Status; onChange: () => 
                         <IconBook2 />
                       </ItemMedia>
                       <ItemContent className="min-w-0">
-                        <ItemTitle>{snapshot.name}</ItemTitle>
+                        <ItemTitle>{dictionaryTitle(snapshot.name)}</ItemTitle>
                         <ItemDescription>
+                          {dictionaryTitle(snapshot.name) !== snapshot.name && `${snapshot.name}，`}
                           {formatSize(snapshot.size)}，更新于 {formatTime(snapshot.modified)}
                         </ItemDescription>
                       </ItemContent>

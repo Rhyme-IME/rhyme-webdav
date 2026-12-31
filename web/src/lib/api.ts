@@ -66,6 +66,18 @@ export async function logout() {
   await request("logout", { method: "POST" })
 }
 
+/** 万象拼音各词库的中文名，只用于显示，请求时仍用原名。 */
+const dictionaryTitles = new Map([
+  ["wanxiang", "万象拼音"],
+  ["predict", "上下文记录"],
+  ["sequence", "手动排序"],
+  ["stats", "输入统计"],
+])
+
+export function dictionaryTitle(name: string) {
+  return dictionaryTitles.get(name) ?? name
+}
+
 /** 把路径中的设备 ID 换成设备名称。 */
 export function displayPath(path: string, devices: Device[]) {
   for (const { directory, name, alias } of devices) {

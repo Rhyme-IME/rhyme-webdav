@@ -7,7 +7,7 @@ import { FieldError } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { fetchEntries, type Device, type EntryPage } from "@/lib/api"
+import { dictionaryTitle, fetchEntries, type Device, type EntryPage } from "@/lib/api"
 
 type Props = { device: Device; name: string }
 
@@ -15,14 +15,14 @@ export function Dictionary({ device, name }: Props) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`查看 ${device.alias || device.name} 的词库 ${name}`}>
+        <Button variant="outline" size="sm" aria-label={`查看 ${device.alias || device.name} 的词库 ${dictionaryTitle(name)}`}>
           <IconSearch data-icon="inline-start" />
           查看
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{name}</DialogTitle>
+          <DialogTitle>{dictionaryTitle(name)}</DialogTitle>
           <DialogDescription>来自 {device.alias || device.name}，按使用次数排序，不含已删除的词</DialogDescription>
         </DialogHeader>
         <Entries device={device} name={name} />
@@ -33,6 +33,8 @@ export function Dictionary({ device, name }: Props) {
 
 function Entries({ device, name }: Props) {
   const { directory, name: deviceName } = device
+  // 上下文词库记录的是在什么内容之后输入了这个词，没有拼音。
+  const isPredict = name === "predict"
   const [query, setQuery] = useState("")
   const [page, setPage] = useState(0)
   const [result, setResult] = useState<EntryPage>()
@@ -64,7 +66,7 @@ function Entries({ device, name }: Props) {
       <Input
         type="search"
         aria-label="搜索词库"
-        placeholder="词或拼音，拼音不需要声调"
+        placeholder={isPredict ? "词或上文" : "词或拼音，拼音不需要声调"}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value)
@@ -79,13 +81,13 @@ function Entries({ device, name }: Props) {
             <TableHeader>
               <TableRow>
                 <TableHead>词</TableHead>
-                <TableHead>编码</TableHead>
+                <TableHead>{isPredict ? "上文" : "编码"}</TableHead>
                 <TableHead className="text-right">次数</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {result?.entries.map((entry) => (
-                <TableRow key={`${entry.code}\t${entry.text}`}>
+              {result?.entries.map((entry, index) => (
+                <TableRow key={`${index}\t${entry.code}\t${entry.text}`}>
                   <TableCell className="break-all whitespace-normal">{entry.text}</TableCell>
                   <TableCell className="break-all whitespace-normal text-muted-foreground">{entry.code}</TableCell>
                   <TableCell className="text-right tabular-nums">{entry.count}</TableCell>
