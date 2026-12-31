@@ -228,6 +228,19 @@ try {
   "30 万条词库完整同步用时 $([int]$elapsed.TotalSeconds) 秒"
   if (-not (Select-String -Quiet -Encoding utf8 $uploaded -SimpleMatch -Pattern '词300000')) { Get-Content $log; throw '中断后没有补全合并' }
 
+  # 同步程序退出后，预热会话应仍在小狼毫中，词库才不会被释放。
+  $warm = Select-String $log -SimpleMatch -Pattern '已预热输入法' -Encoding utf8 | Select-Object -Last 1
+  if (-not $warm) { Get-Content $log; throw '同步后没有预热输入法' }
+  $warm.Line
+  $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', "$env:USERNAME\WeaselNamedPipe", [IO.Pipes.PipeDirection]::InOut)
+  $pipe.Connect(5000)
+  [byte[]]$echo = [BitConverter]::GetBytes([uint32]0x8001) + [BitConverter]::GetBytes([uint32]0) + [BitConverter]::GetBytes([uint32]0x40000001)
+  $pipe.Write($echo, 0, 12)
+  $reply = [byte[]]::new(4)
+  $pipe.Read($reply, 0, 4) | Out-Null
+  $pipe.Dispose()
+  if ([BitConverter]::ToUInt32($reply, 0) -ne 0x40000001) { throw '预热会话没有保留' }
+
   if ((& $engine status | ConvertFrom-Json).name -ne 'web-name') { throw '同步后没有更新本机名称' }
   & $engine uninstall
   if ($LASTEXITCODE) { throw '卸载失败' }
