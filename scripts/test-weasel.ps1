@@ -33,13 +33,13 @@ try {
   if (-not (Select-String -Quiet -Encoding utf8 $uploaded -Pattern '测试词条')) { throw '合并后的词库没有上传' }
   schtasks /Query /TN 'Rime WebDAV 同步'
   if ($LASTEXITCODE) { throw '没有创建计划任务' }
-  if (Select-String -Quiet "$env:LOCALAPPDATA\rime-sync\config.json" -SimpleMatch $env:DAV_PASSWORD) { throw '密码以明文保存' }
+  if (Select-String -Quiet "$env:LOCALAPPDATA\rime-sync\config.json" -SimpleMatch -Pattern $env:DAV_PASSWORD) { throw '密码以明文保存' }
 
   $log = "$env:LOCALAPPDATA\rime-sync\sync.log"
-  $before = (Select-String $log -SimpleMatch '同步完成' -Encoding utf8).Count
+  $before = (Select-String $log -SimpleMatch -Pattern '同步完成' -Encoding utf8).Count
   schtasks /Run /TN 'Rime WebDAV 同步'
-  foreach ($i in 1..30) { Start-Sleep 2; if ((Select-String $log -SimpleMatch '同步完成' -Encoding utf8).Count -gt $before) { break } }
-  if ((Select-String $log -SimpleMatch '同步完成' -Encoding utf8).Count -le $before) { Get-Content $log; throw '计划任务没有完成同步' }
+  foreach ($i in 1..30) { Start-Sleep 2; if ((Select-String $log -SimpleMatch -Pattern '同步完成' -Encoding utf8).Count -gt $before) { break } }
+  if ((Select-String $log -SimpleMatch -Pattern '同步完成' -Encoding utf8).Count -le $before) { Get-Content $log; throw '计划任务没有完成同步' }
 
   # 用一份很大的词库拖长合并时间，在合并途中模拟按下字母键。
   $lines = foreach ($i in 1..300000) { "ce shi ${tab}词$i${tab}c=1 d=1 t=1" }
@@ -59,14 +59,14 @@ try {
   if ($watch.ElapsedMilliseconds -ge 5000) { throw '打字没有中断合并' }
   if (-not $sync.WaitForExit(60000)) { throw '中断后程序没有退出' }
   "输入在 $($watch.ElapsedMilliseconds) 毫秒内恢复"
-  if (-not (Select-String -Quiet $log -SimpleMatch '已中断' -Encoding utf8)) { Get-Content $log; throw '没有记录中断' }
-  if (Select-String -Quiet $log -SimpleMatch '没有通知小狼毫' -Encoding utf8) { Get-Content $log; throw '没有恢复输入' }
+  if (-not (Select-String -Quiet $log -SimpleMatch -Pattern '已中断' -Encoding utf8)) { Get-Content $log; throw '没有记录中断' }
+  if (Select-String -Quiet $log -SimpleMatch -Pattern '没有通知小狼毫' -Encoding utf8) { Get-Content $log; throw '没有恢复输入' }
   if (Test-Path "$user\.temp.userdb") { throw '留下了临时词库' }
   if ((Get-FileHash $uploaded).Hash -ne $hash) { throw '中断后上传了不完整的词库' }
 
   $elapsed = Measure-Command { ./dist/rime-sync.exe sync | Out-Default }
   "30 万条词库完整同步用时 $([int]$elapsed.TotalSeconds) 秒"
-  if (-not (Select-String -Quiet -Encoding utf8 $uploaded -SimpleMatch '词300000')) { Get-Content $log; throw '中断后没有补全合并' }
+  if (-not (Select-String -Quiet -Encoding utf8 $uploaded -SimpleMatch -Pattern '词300000')) { Get-Content $log; throw '中断后没有补全合并' }
 
   ./dist/rime-sync.exe uninstall
   if ($LASTEXITCODE) { throw '卸载失败' }
