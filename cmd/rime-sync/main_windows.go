@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 
 	"github.com/Sor85/rime-webdav/internal/mirror"
 	"github.com/Sor85/rime-webdav/internal/rime"
@@ -27,7 +28,7 @@ const usage = `用法：rime-sync <命令>
   sync          立即同步
   schedule on   创建每小时同步一次的计划任务
   schedule off  删除计划任务
-  uninstall     删除计划任务和保存的账号，不影响词库`
+  uninstall     删除计划任务、开机自启和保存的账号，不影响词库`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -265,12 +266,28 @@ func uninstall(home string) error {
 	if err := removeTask(); err != nil {
 		return err
 	}
+	if err := removeAutostart(); err != nil {
+		return fmt.Errorf("删除开机自启：%w", err)
+	}
 	for _, name := range []string{"config.json", "state.json", "last.json", "sync.log", "sync.log.old"} {
 		if err := os.Remove(filepath.Join(home, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}
 	return nil
+}
+
+// removeAutostart 删除桌面程序写入的启动项，名称与 desktop/Autostart.cs 一致。
+func removeAutostart() error {
+	key, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Run`, registry.SET_VALUE)
+	if err == nil {
+		defer key.Close()
+		err = key.DeleteValue("RimeSync")
+	}
+	if errors.Is(err, registry.ErrNotExist) {
+		return nil
+	}
+	return err
 }
 
 // lock 避免手动同步与计划任务同时运行。

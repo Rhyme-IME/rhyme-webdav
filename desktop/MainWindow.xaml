@@ -47,11 +47,22 @@
                     <ui:CardControl.Header>
                         <StackPanel>
                             <TextBlock FontWeight="SemiBold" Text="自动同步" />
-                            <TextBlock Margin="0,2,0,0" FontSize="12" Text="每小时一次，关闭窗口后仍会运行" TextWrapping="Wrap"
+                            <TextBlock Margin="0,2,0,0" FontSize="12" Text="每小时一次，退出程序后仍会运行" TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                     </ui:CardControl.Header>
                     <ui:ToggleSwitch x:Name="ScheduleSwitch" AutomationProperties.Name="自动同步" IsEnabled="False" Click="OnSchedule" />
+                </ui:CardControl>
+
+                <ui:CardControl Margin="0,0,0,12" Icon="{ui:SymbolIcon Power24}">
+                    <ui:CardControl.Header>
+                        <StackPanel>
+                            <TextBlock FontWeight="SemiBold" Text="开机自启" />
+                            <TextBlock Margin="0,2,0,0" FontSize="12" Text="登录 Windows 后在通知区域显示图标，不打开窗口" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </ui:CardControl.Header>
+                    <ui:ToggleSwitch x:Name="AutostartSwitch" AutomationProperties.Name="开机自启" Click="OnAutostart" />
                 </ui:CardControl>
 
                 <ui:Card Margin="0,0,0,12" Padding="20">

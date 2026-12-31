@@ -108,14 +108,84 @@ try {
   foreach ($i in 1..30) { Start-Sleep 2; if ((Select-String $log -SimpleMatch -Pattern '同步完成' -Encoding utf8).Count -gt $before) { break } }
   if ((Select-String $log -SimpleMatch -Pattern '同步完成' -Encoding utf8).Count -le $before) { Get-Content $log; throw '计划任务没有完成同步' }
 
-  # 用深色主题重新打开，检查设置已保存。
+  # 关闭窗口后留在通知区域，再次双击程序时重新显示。
+  function IsShown { $app.Refresh(); $app.MainWindowHandle -ne 0 }
+  function Wait-Shown($expected, $message) {
+    foreach ($i in 1..40) { if ((IsShown) -eq $expected) { return }; Start-Sleep -Milliseconds 250 }
+    throw $message
+  }
+  $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+  function Get-Autostart { (Get-ItemProperty $run).PSObject.Properties['RimeSync'].Value }
+  $autostart = (Find 'AutostartSwitch').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+  if ($autostart.Current.ToggleState -ne 'Off' -or (Get-Autostart)) { throw '开机自启应默认关闭' }
+  $autostart.Toggle()
+  Start-Sleep 1
+  $expected = '"' + (Get-Item ./dist/RimeSync.exe).FullName + '" --background'
+  if ((Get-Autostart) -ne $expected) { throw "启动项是 [$(Get-Autostart)]，应为 [$expected]" }
   $app.CloseMainWindow() | Out-Null
-  if (-not $app.WaitForExit(20000)) { throw '关闭窗口后程序没有退出' }
+  Wait-Shown $false '关闭后窗口仍然显示'
+  if ($app.HasExited) { throw '关闭窗口后程序退出了' }
+  Start-Process ./dist/RimeSync.exe
+  Wait-Shown $true '再次打开时没有显示窗口'
+
+  # 新图标默认收在折叠区，改为直接显示在任务栏上，再用鼠标操作。
+  Add-Type -Namespace Native -Name Mouse -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
+'@
+  function Click-At($element, $down, $up) {
+    $r = $element.Current.BoundingRectangle
+    [Native.Mouse]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
+    Start-Sleep -Milliseconds 300
+    [Native.Mouse]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero)
+    [Native.Mouse]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero)
+  }
+  function Capture-Screen($name) {
+    $bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $image = [Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
+    [Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
+    $image.Save("$shots\$name.png")
+  }
+  function Find-Named($name, $type) {
+    $condition = [Windows.Automation.AndCondition]::new(
+      [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $name),
+      [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, $type))
+    foreach ($i in 1..20) {
+      $found = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Descendants', $condition)
+      if ($found) { return $found }
+      Start-Sleep -Milliseconds 500
+    }
+    Capture-Screen 'unexpected'
+    throw "屏幕上没有 [$name]"
+  }
+  Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction Ignore |
+    Where-Object { $_.GetValue('ExecutablePath') -like '*RimeSync.exe' } | ForEach-Object { Set-ItemProperty $_.PSPath IsPromoted 1 }
+  Start-Sleep 2
+  $app.CloseMainWindow() | Out-Null
+  Wait-Shown $false '第二次关闭后窗口仍然显示'
+  $button = [Windows.Automation.ControlType]::Button
+  Click-At (Find-Named 'Rime 词库同步' $button) 0x2 0x4
+  Wait-Shown $true '左键点按图标没有打开窗口'
+  Click-At (Find-Named 'Rime 词库同步' $button) 0x8 0x10
+  $quit = Find-Named '退出' ([Windows.Automation.ControlType]::MenuItem)
+  Capture-Screen '5-通知区域'
+  Click-At $quit 0x2 0x4
+  if (-not $app.WaitForExit(20000)) { throw '从菜单退出后程序仍在运行' }
+
+  # 按启动项的方式运行，只显示图标。
+  $app = Start-Process -PassThru ./dist/RimeSync.exe '--background'
+  Start-Sleep 8
+  if ($app.HasExited) { throw '开机自启后程序退出了' }
+  if (IsShown) { throw '开机自启时不应打开窗口' }
+  Stop-Process $app
+  $app.WaitForExit()
+
+  # 用深色主题重新打开，检查设置已保存。
   Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' AppsUseLightTheme 0
   $app = Open-App
   WaitTitle '同步完成'
   Capture '4-深色'
-  $app.CloseMainWindow() | Out-Null
+  Stop-Process $app
 
   # 用一份很大的词库拖长合并时间，在合并途中模拟按下字母键。
   $lines = foreach ($i in 1..300000) { "ce shi ${tab}词$i${tab}c=1 d=1 t=1" }
@@ -146,4 +216,5 @@ try {
 
   & $engine uninstall
   if ($LASTEXITCODE) { throw '卸载失败' }
+  if (Get-Autostart) { throw '卸载后仍有启动项' }
 } finally { Stop-Process $server }

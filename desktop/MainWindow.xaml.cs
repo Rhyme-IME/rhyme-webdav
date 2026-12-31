@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -18,31 +19,47 @@ public partial class MainWindow
     public MainWindow()
     {
         InitializeComponent();
-        Loaded += async (_, _) =>
+        Loaded += async (_, _) => await RunAsync(() => RefreshAsync(true));
+        // 计划任务可能在窗口打开期间完成，需要定时更新结果。隐藏时不更新，重新显示时立即更新。
+        timer.Tick += async (_, _) => await PollAsync();
+        IsVisibleChanged += async (_, _) =>
         {
-            await RunAsync(() => RefreshAsync(true));
-            timer.Start();
+            timer.IsEnabled = IsVisible;
+            if (!IsVisible) return;
+            AutostartSwitch.IsChecked = Autostart.IsEnabled;
+            if (IsLoaded) await PollAsync();
         };
-        // 计划任务可能在窗口打开期间完成，需要定时更新结果。
-        timer.Tick += async (_, _) =>
+    }
+
+    /// <summary>为 false 时，关闭窗口只会隐藏到通知区域。</summary>
+    public bool IsExiting { get; set; }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (IsExiting) return;
+        e.Cancel = true;
+        Hide();
+    }
+
+    private async Task PollAsync()
+    {
+        if (isBusy) return;
+        try
         {
-            if (isBusy) return;
-            try
-            {
-                var latest = await Engine.StatusAsync();
-                // 读取期间可能已经开始同步，这时不能覆盖进度。
-                if (!isBusy) Show(latest);
-            }
-            catch (Exception)
-            {
-                // 定时更新失败时保留现有内容，下次再试。
-            }
-        };
-        Closed += (_, _) => timer.Stop();
+            var latest = await Engine.StatusAsync();
+            // 读取期间可能已经开始同步，这时不能覆盖进度。
+            if (!isBusy) Show(latest);
+        }
+        catch (Exception)
+        {
+            // 定时更新失败时保留现有内容，下次再试。
+        }
     }
 
     public void Reveal()
     {
+        Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
     }
@@ -163,6 +180,19 @@ public partial class MainWindow
             await RefreshAsync(false);
         }
     });
+
+    private void OnAutostart(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Autostart.IsEnabled = AutostartSwitch.IsChecked == true;
+        }
+        catch (Exception error)
+        {
+            ShowNotice(InfoBarSeverity.Error, "无法修改开机自启", error.Message);
+        }
+        AutostartSwitch.IsChecked = Autostart.IsEnabled;
+    }
 
     private void OnOpenFolder(object sender, RoutedEventArgs e) => Open(status.SyncDir);
 

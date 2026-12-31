@@ -26,6 +26,9 @@
     <PackageReference Include="WPF-UI" Version="4.3.0" />
     <PackageReference Include="Costura.Fody" Version="6.0.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- 通知区域图标。 -->
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
     <!-- JSON 解析。编译 XAML 时还需要它依赖的 System.Web。 -->
     <Reference Include="System.Web" />
     <Reference Include="System.Web.Extensions" />

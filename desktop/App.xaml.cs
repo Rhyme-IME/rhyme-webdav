@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using Microsoft.Win32;
@@ -11,16 +13,24 @@ public partial class App : Application
     private const string InstanceName = @"Local\rime-sync-window";
     private Mutex? instance;
     private EventWaitHandle? activation;
+    private MainWindow? window;
+    private Tray? tray;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        // 只保留一个窗口。再次双击时唤起已打开的窗口。
+        var isBackground = e.Args.Contains(Autostart.Argument);
+        // 只保留一个进程。再次双击时唤起已打开的窗口。
         activation = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + "-show");
         instance = new Mutex(true, InstanceName, out var isFirst);
         if (!isFirst)
         {
-            activation.Set();
+            if (!isBackground)
+            {
+                // 系统只允许前台进程激活窗口，需要把这项权限交给已运行的进程。
+                AllowSetForegroundWindow(AnyProcess);
+                activation.Set();
+            }
             Shutdown();
             return;
         }
@@ -28,27 +38,52 @@ public partial class App : Application
         try
         {
             Engine.Install();
+            Autostart.RefreshPath();
         }
         catch (Exception error)
         {
-            MessageBox.Show("无法写入同步程序：" + error.Message, "Rime 词库同步", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show("无法完成启动准备：" + error.Message, "Rime 词库同步", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
             return;
         }
-        var window = new MainWindow();
-        MainWindow = window;
-        window.Show();
-        ApplyTheme();
+        window = new MainWindow();
+        tray = new Tray(Reveal, Quit);
+        if (!isBackground) Reveal();
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
-        ThreadPool.RegisterWaitForSingleObject(activation, (_, _) => Dispatcher.BeginInvoke(new Action(window.Reveal)), null, Timeout.Infinite, false);
+        ThreadPool.RegisterWaitForSingleObject(activation, (_, _) => Dispatcher.BeginInvoke(new Action(Reveal)), null, Timeout.Infinite, false);
+    }
+
+    private void Reveal()
+    {
+        window!.Reveal();
+        // 窗口首次显示后才能应用背景材质。
+        ApplyTheme();
+    }
+
+    private void Quit()
+    {
+        window!.IsExiting = true;
+        Shutdown();
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        base.OnSessionEnding(e);
+        if (window != null) window.IsExiting = true;
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
         // 静态事件不取消订阅会阻止对象释放。
         SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
+        tray?.Dispose();
         base.OnExit(e);
     }
+
+    private const int AnyProcess = -1;
+
+    [DllImport("user32.dll")]
+    private static extern bool AllowSetForegroundWindow(int process);
 
     private void OnPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
     {
