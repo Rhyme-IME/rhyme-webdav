@@ -1,0 +1,60 @@
+export type Snapshot = { name: string; size: number; modified: string }
+export type Device = { name: string; directory: string; snapshots: Snapshot[] }
+export type Activity = {
+  time: string
+  kind: "upload" | "download" | "denied" | "failed"
+  path: string
+  remote: string
+  status: number
+}
+export type Status = {
+  username: string
+  devices: Device[]
+  events: Activity[]
+}
+
+export class Unauthorized extends Error {}
+
+async function request(path: string, init?: RequestInit) {
+  let response: Response
+  try {
+    response = await fetch("api/" + path, init)
+  } catch {
+    throw new Error("无法连接服务器")
+  }
+  if (response.ok) return response
+  const message = (await response.text()).trim() || `服务器返回错误 ${response.status}`
+  throw response.status === 401 ? new Unauthorized(message) : new Error(message)
+}
+
+export async function fetchStatus(): Promise<Status> {
+  return (await request("status")).json()
+}
+
+export async function login(username: string, password: string) {
+  await request("login", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  })
+}
+
+export async function logout() {
+  await request("logout", { method: "POST" })
+}
+
+const time = new Intl.DateTimeFormat("zh-CN", {
+  month: "long",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+})
+
+export function formatTime(value: string) {
+  return time.format(new Date(value))
+}
+
+export function formatSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}

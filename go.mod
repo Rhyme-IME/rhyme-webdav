@@ -2,6 +2,9 @@ module github.com/Sor85/rime-webdav
 
 go 1.27.5
 
+// 部分 npm 包带有 Go 源码。
+ignore ./web/node_modules
+
 require (
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/net v0.65.0

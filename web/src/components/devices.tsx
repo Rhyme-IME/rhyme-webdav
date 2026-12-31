@@ -1,0 +1,74 @@
+import { IconAlertTriangle, IconBook2, IconDevices } from "@tabler/icons-react"
+
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { formatSize, formatTime, type Status } from "@/lib/api"
+
+/** 客户端应填写的服务器地址，即去掉网页界面自身路径后的地址。 */
+const server = new URL("..", location.href).href.replace(/\/$/, "")
+
+export function Devices({ status }: { status: Status }) {
+  const { devices, username } = status
+  const directories = [...new Set(devices.map((device) => device.directory))]
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>设备</h2>
+        </CardTitle>
+        <CardDescription>各设备上传的词库。词库没有变化时不重新上传，时间保持不变。</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {directories.length > 1 && (
+          <Alert variant="destructive">
+            <IconAlertTriangle />
+            <AlertTitle>设备使用了不同的同步目录</AlertTitle>
+            <AlertDescription>
+              同步目录不同的设备之间不会同步。当前目录：{directories.map((name) => name || "根目录").join("、")}
+            </AlertDescription>
+          </Alert>
+        )}
+        {devices.length === 0 ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <IconDevices />
+              </EmptyMedia>
+              <EmptyTitle>还没有设备上传词库</EmptyTitle>
+              <EmptyDescription>
+                手机和电脑的服务器填写 {server}，用户名填写 {username}，同步目录填写 Rime/sync。
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <ItemGroup>
+            {devices.map((device) => (
+              <Item key={`${device.directory}/${device.name}`} variant="outline" role="listitem">
+                <ItemContent className="min-w-0">
+                  <ItemTitle>{device.name}</ItemTitle>
+                  <ItemDescription>同步目录：{device.directory || "根目录"}</ItemDescription>
+                  {device.snapshots.map((snapshot) => (
+                    <Item key={snapshot.name} size="xs" variant="muted" className="mt-2">
+                      <ItemMedia variant="icon">
+                        <IconBook2 />
+                      </ItemMedia>
+                      <ItemContent className="min-w-0">
+                        <ItemTitle>{snapshot.name}</ItemTitle>
+                        <ItemDescription>
+                          {formatSize(snapshot.size)}，更新于 {formatTime(snapshot.modified)}
+                        </ItemDescription>
+                      </ItemContent>
+                    </Item>
+                  ))}
+                </ItemContent>
+              </Item>
+            ))}
+          </ItemGroup>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

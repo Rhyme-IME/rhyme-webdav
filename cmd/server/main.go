@@ -1,4 +1,4 @@
-// server 是 WebDAV 服务。
+// server 是 WebDAV 服务，带只读的网页界面。
 package main
 
 import (
@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Sor85/rime-webdav/internal/server"
+	"github.com/Sor85/rime-webdav/web"
 )
 
 const minPasswordLength = 8
@@ -38,7 +39,7 @@ func serve(address string) error {
 	}
 	handler, err := server.New(server.Config{
 		DataDir: env("DATA_DIR", "/data"), Username: env("DAV_USERNAME", "rime"), Password: password,
-		FailureDelay: time.Second,
+		FailureDelay: time.Second, UI: web.Files(),
 	})
 	if err != nil {
 		return fmt.Errorf("数据目录不可用：%w", err)

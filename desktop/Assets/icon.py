@@ -56,7 +56,8 @@ def render(size):
 
 
 if __name__ == "__main__":
-    open("icon.svg", "w", encoding="utf-8").write(svg(False))
+    for path in ("icon.svg", "../../web/public/icon.svg"):
+        open(path, "w", encoding="utf-8").write(svg(False))
     images = [render(size) for size in SIZES]
     images[-1].save("icon.ico", sizes=[(s, s) for s in SIZES], append_images=images[:-1])
     images[-1].save("icon.png")

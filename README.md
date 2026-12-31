@@ -2,7 +2,7 @@
 
 在手机与电脑之间同步 Rime 个人词库。包含两部分：
 
-- **服务端**：部署在服务器上的 WebDAV 服务，保存各设备的词库快照。
+- **服务端**：部署在服务器上的 WebDAV 服务，保存各设备的词库快照，带有查看同步情况的网页。
 - **`RimeSync.exe`**：Windows 桌面程序，让小狼毫定时与服务端同步。
 
 手机端使用 [rime-ios](https://github.com/Sor85/rime-ios)，它自带 WebDAV 同步。
@@ -41,6 +41,14 @@ docker run -d --name rime-webdav --restart unless-stopped \
 
 数据目录需要允许 UID 99、GID 100 写入，也可以用 `--user` 换成其他用户。
 
+### 查看同步情况
+
+用浏览器打开 `http://<服务器地址>:5005`，以部署时设置的用户名和密码登录。页面列出各设备上传的词库、大小和更新时间，以及最近的上传、下载和登录失败记录，每 10 秒刷新一次。
+
+页面只能查看，不能修改或删除词库。活动记录只保存在内存中，服务重启后清空，登录状态也会失效。
+
+### 外网访问
+
 服务使用 HTTP，账号和词库以明文传输，只适合局域网。需要在外网使用时，应放在提供 HTTPS 的反向代理或 VPN 之后。
 
 ## 设置手机
@@ -74,6 +82,7 @@ App 在打开时自动同步，也可以点按“立即同步”。只使用键�
 ## 开发
 
 ```bash
+npm --prefix web ci && npm --prefix web run build                           # 网页，会嵌入服务端
 go test ./...
 GOOS=windows GOARCH=amd64 go build -o dist/rime-sync.exe ./cmd/rime-sync   # 同步引擎，会嵌入桌面程序
 dotnet build desktop -c Release                                            # 需要 .NET SDK 10

@@ -8,8 +8,9 @@
   <Privileged>false</Privileged>
   <Project>https://github.com/Sor85/rime-webdav</Project>
   <Overview>在手机与电脑之间同步 Rime 个人词库的 WebDAV 服务。</Overview>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
   <ExtraParams>--restart=unless-stopped --read-only --security-opt=no-new-privileges:true --cap-drop=ALL --log-opt=max-size=10m --log-opt=max-file=3</ExtraParams>
-  <Config Name="端口" Target="8080" Default="5005" Mode="tcp" Description="WebDAV 端口" Type="Port" Display="always" Required="true" Mask="false">5005</Config>
+  <Config Name="端口" Target="8080" Default="5005" Mode="tcp" Description="WebDAV 和网页界面的端口" Type="Port" Display="always" Required="true" Mask="false">5005</Config>
   <Config Name="数据目录" Target="/data" Default="/mnt/user/System/appdata/rime-webdav" Mode="rw" Description="词库保存在其中的 files 目录。目录所有者需要是 nobody:users" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/System/appdata/rime-webdav</Config>
   <Config Name="用户名" Target="DAV_USERNAME" Default="rime" Mode="" Description="" Type="Variable" Display="always" Required="true" Mask="false">rime</Config>
   <Config Name="密码" Target="DAV_PASSWORD" Default="" Mode="" Description="至少 8 个字符" Type="Variable" Display="always" Required="true" Mask="true"/>

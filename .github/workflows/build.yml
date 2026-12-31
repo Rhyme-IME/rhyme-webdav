@@ -21,6 +21,13 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci && npm run lint && npm run build
+        working-directory: web
       - run: test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...
 
   windows:
@@ -75,6 +82,9 @@ jobs:
           curl -fsS -u "rime:$password" -X MKCOL http://127.0.0.1:5005/Rime/
           curl -fsS -u "rime:$password" -T go.mod http://127.0.0.1:5005/Rime/test.txt
           cmp go.mod data/files/Rime/test.txt
+          # 确认镜像里有网页，且页面引用的脚本能打开。
+          page=$(curl -fsSL http://127.0.0.1:5005/)
+          curl -fsS -o /dev/null "http://127.0.0.1:5005/.ui/$(grep -oE 'assets/[^"]+\.js' <<< "$page")"
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io

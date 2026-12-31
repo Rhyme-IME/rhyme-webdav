@@ -5,6 +5,7 @@ Rime 个人词库同步：WebDAV 服务端，以及 Windows 小狼毫的同步�
 ## 目录
 
 - `cmd/server`、`internal/server`：服务端。
+- `web`：服务端的网页界面（React + shadcn/ui），构建结果由 `web/embed.go` 嵌入服务端。
 - `cmd/rime-sync`：Windows 同步引擎，命令行程序，逐行输出 JSON。计划任务直接运行它。
 - `desktop`：Windows 桌面程序（WPF），内嵌同步引擎，只负责界面。图标由 `Assets/icon.py` 生成。
 - `internal/mirror`：WebDAV 客户端和快照搬运。规则与 rime-ios 的 `Packages/RimeSync` 一致，修改时两边都要检查。
@@ -12,7 +13,7 @@ Rime 个人词库同步：WebDAV 服务端，以及 Windows 小狼毫的同步�
 
 ## 验证
 
-`go vet ./... && GOOS=windows go vet ./... && go test -race ./...`。`scripts/test-weasel.ps1` 会安装小狼毫，只在 GitHub Actions 中运行。
+`go vet ./... && GOOS=windows go vet ./... && go test -race ./...`。网页在 `web` 中运行 `npm run lint && npm run build`。`scripts/test-weasel.ps1` 会安装小狼毫，只在 GitHub Actions 中运行。
 
 ## 约定
 
@@ -22,3 +23,6 @@ Rime 个人词库同步：WebDAV 服务端，以及 Windows 小狼毫的同步�
 - 合并期间用户一打字就结束 `WeaselDeployer`，再通知小狼毫退出维护状态。中断后不上传，本机快照可能不完整。
 - 不修改用户的 `installation.yaml`。
 - 日志不记录密码和词库内容。
+- 网页界面只读，路径在 `/.ui/` 下，以点开头所以不会与用户文件冲突。登录后的 Cookie 只能访问网页接口，不能访问 WebDAV。
+- 网页中的地址都用相对路径，放在反向代理的子路径下也要能用。
+- `web/dist/.gitkeep` 必须保留，否则没有构建网页时 Go 代码无法编译。它由 `web/public/.gitkeep` 在构建时复制过去。

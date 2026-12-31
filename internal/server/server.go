@@ -35,13 +35,16 @@ type Config struct {
 	Password string
 	// FailureDelay 是登录失败后的等待时间，用来减慢密码猜测。
 	FailureDelay time.Duration
+	// UI 是网页界面的静态文件。
+	UI fs.FS
 }
 
-// Handler 处理 WebDAV 请求，用完后需要关闭。
+// Handler 处理 WebDAV 和网页界面的请求，用完后需要关闭。
 type Handler struct {
 	config Config
 	root   *os.Root
 	dav    *webdav.Handler
+	ui     *ui
 }
 
 // New 准备数据目录并返回 HTTP 处理器。
@@ -69,14 +72,16 @@ func New(config Config) (_ *Handler, err error) {
 			return nil, err
 		}
 	}
-	return &Handler{
+	handler := &Handler{
 		config: config,
 		root:   root,
 		dav: &webdav.Handler{
 			FileSystem: webdav.Dir(filepath.Join(config.DataDir, filesDir)),
 			LockSystem: webdav.NewMemLS(),
 		},
-	}, nil
+	}
+	handler.ui = newUI(handler, config.UI)
+	return handler, nil
 }
 
 // Close 释放数据目录。Windows 上目录被占用时不能删除或移动。
@@ -87,11 +92,22 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	// WebDAV 客户端不会对目录发 GET，这类请求来自浏览器。相对地址在反向代理的子路径下也有效。
+	if r.URL.Path == "/" && r.Method == http.MethodGet {
+		w.Header().Set("Location", "."+uiPath)
+		w.WriteHeader(http.StatusFound)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, uiPath) {
+		h.ui.http.ServeHTTP(w, r)
+		return
+	}
 	start := time.Now()
 	recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 	h.serve(recorder, r)
 	slog.Info("请求", "method", r.Method, "path", r.URL.Path, "status", recorder.status,
 		"remote", r.RemoteAddr, "ms", time.Since(start).Milliseconds())
+	h.ui.record(r, recorder.status)
 }
 
 func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
@@ -120,10 +136,14 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) authorized(r *http.Request) bool {
 	username, password, ok := r.BasicAuth()
+	return h.matches(username, password) && ok
+}
+
+func (h *Handler) matches(username, password string) bool {
 	// 先取摘要再比较，耗时与内容和长度都无关。
 	userOK := equal(username, h.config.Username)
 	passwordOK := equal(password, h.config.Password)
-	return ok && userOK && passwordOK
+	return userOK && passwordOK
 }
 
 func equal(a, b string) bool {
