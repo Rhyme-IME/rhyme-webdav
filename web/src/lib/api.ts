@@ -69,6 +69,8 @@ export async function logout() {
 /** 万象拼音各词库的中文名，只用于显示，请求时仍用原名。 */
 const dictionaryTitles = new Map([
   ["wanxiang", "万象拼音"],
+  ["zc", "万象拼音（增强版）"],
+  ["en", "英文"],
   ["predict", "上下文记录"],
   ["sequence", "手动排序"],
   ["stats", "输入统计"],
