@@ -143,8 +143,9 @@ func endMaintenance() error {
 
 const (
 	// warmAnchor 用来固定预热会话的编号。小狼毫自己分配的编号最高位都是 1，不会与它重复。
-	warmAnchor  = 0x40000000
-	warmTimeout = 10 * time.Second
+	warmAnchor   = 0x40000000
+	warmTimeout  = 10 * time.Second
+	warmAttempts = 3
 )
 
 // warmUp 让小狼毫提前加载词库和语言模型，否则合并后第一次打字时才加载，会卡一下。
@@ -191,14 +192,18 @@ func openWarmSession() error {
 		return err
 	}
 	defer pipe.Close()
-	// 合并后编号从头分配，而各程序还记着旧编号，直接建立的会话会被某个程序当成自己的。
-	// 小狼毫查询编号时会把它记入会话表，新会话的编号是表中最大的加一，所以先查询一次。
-	if _, err := pipe.send(ipcEcho, 0, warmAnchor, ""); err != nil {
-		return err
+	var id uint32
+	for range warmAttempts {
+		if id, err = startWarmSession(pipe); err != nil || id == warmAnchor+1 {
+			break
+		}
+		// 编号不对的会话可能与其他程序的旧编号重复，不能保留。
+		if id != 0 {
+			if _, err = pipe.send(ipcEndSession, 0, id, ""); err != nil {
+				break
+			}
+		}
 	}
-	// 小狼毫会跳过正文的前 6 个字符，第一行不能省略。类型不是 tsf 时 0.17 会自己显示候选框。
-	id, err := pipe.send(ipcStartSession, 0, 0,
-		"action=session\nsession.client_app=rime-sync.exe\nsession.client_type=tsf\n.\n")
 	if err != nil {
 		return err
 	}
@@ -206,14 +211,27 @@ func openWarmSession() error {
 		return errors.New("小狼毫没有建立输入会话")
 	}
 	if id != warmAnchor+1 {
-		// 已有程序抢先建立会话，资源由它加载。这个编号可能与其他程序的旧编号重复，不能保留。
-		_, err := pipe.send(ipcEndSession, 0, id, "")
-		return errors.Join(errors.New("已有程序在使用输入法"), err)
+		// 已有程序抢先建立会话，资源由它加载。
+		return errors.New("已有程序在使用输入法")
 	}
 	// 词库按需读入内存，查询一次才算加载。随后清空，不上屏，也不影响词频。
 	_, err = pipe.send(ipcProcessKey, 'n', id, "")
 	_, clearErr := pipe.send(ipcClearComposition, 0, id, "")
 	return errors.Join(err, clearErr)
+}
+
+// startWarmSession 建立会话并返回编号，编号不是 warmAnchor+1 时不能使用。
+//
+// 合并后编号从头分配，而各程序还记着旧编号，直接建立的会话会被某个程序当成自己的。
+// 小狼毫查询编号时会把它记入会话表，新会话的编号是表中最大的加一，所以先查询一次。
+// 0.18 在合并后会重新部署，之后保持停用，不处理查询，到建立会话时才恢复，因此第一次得到的编号不对。
+func startWarmSession(pipe weaselPipe) (uint32, error) {
+	if _, err := pipe.send(ipcEcho, 0, warmAnchor, ""); err != nil {
+		return 0, err
+	}
+	// 小狼毫会跳过正文的前 6 个字符，第一行不能省略。类型不是 tsf 时 0.17 会自己显示候选框。
+	return pipe.send(ipcStartSession, 0, 0,
+		"action=session\nsession.client_app=rime-sync.exe\nsession.client_type=tsf\n.\n")
 }
 
 // weaselPipe 是与小狼毫服务的连接。
