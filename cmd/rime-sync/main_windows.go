@@ -1,87 +1,146 @@
-// rime-sync 让 Windows 上的小狼毫通过 WebDAV 与其他设备同步个人词库。
+// rime-sync 是桌面程序和计划任务共用的同步引擎，让小狼毫通过 WebDAV 与其他设备同步个人词库。
+//
+// 每个命令在标准输出中逐行写 JSON，由桌面程序读取。
 package main
 
 import (
-	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"golang.org/x/sys/windows"
-	"golang.org/x/term"
 
 	"github.com/Sor85/rime-webdav/internal/mirror"
 	"github.com/Sor85/rime-webdav/internal/rime"
 )
 
-const usage = `用法：rime-sync [命令]
+const usage = `用法：rime-sync <命令>
 
-  setup      填写服务器和账号，并创建每小时同步一次的计划任务
-  sync       立即同步
-  uninstall  删除计划任务和保存的账号，不影响词库
-
-不带命令时：首次运行执行 setup，之后执行 sync。`
+  status        输出当前设置和上次同步的结果
+  configure     从标准输入读取 JSON 设置，测试连接后保存
+  sync          立即同步
+  schedule on   创建每小时同步一次的计划任务
+  schedule off  删除计划任务
+  uninstall     删除计划任务和保存的账号，不影响词库`
 
 func main() {
-	command, interactive := "", len(os.Args) < 2
-	if !interactive {
-		command = os.Args[1]
-	}
-	err := run(command)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "失败：", err)
-	}
-	if interactive {
-		// 双击运行时窗口会随程序关闭，需要停下来显示结果。
-		fmt.Print("按回车键关闭窗口。")
-		bufio.NewReader(os.Stdin).ReadString('\n')
-	}
-	if err != nil {
+	if err := run(os.Args[1:]); err != nil {
+		emit(map[string]any{"error": err.Error()})
 		os.Exit(1)
 	}
 }
 
-func run(command string) error {
-	home, err := homeDirectory()
+func run(arguments []string) error {
+	local, err := os.UserCacheDir()
 	if err != nil {
 		return err
 	}
-	if command == "" {
-		command = "sync"
-		if _, err := os.Stat(configPath(home)); errors.Is(err, os.ErrNotExist) {
-			command = "setup"
-		}
-	}
-	switch command {
-	case "setup":
-		return setup(home)
-	case "sync":
-		return logged(home, func() error { return synchronize(home) })
-	case "uninstall":
-		return uninstall(home)
-	default:
-		fmt.Println(usage)
-		return fmt.Errorf("未知命令：%s", command)
-	}
-}
-
-// homeDirectory 是程序自己的目录，存放账号、状态和日志。
-func homeDirectory() (string, error) {
-	local, err := os.UserCacheDir()
-	return filepath.Join(local, "rime-sync"), err
-}
-
-// logged 把计划任务的结果写入日志。后台运行时没有窗口，出错只能从日志查看。
-func logged(home string, body func() error) error {
+	home := filepath.Join(local, "rime-sync")
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return err
 	}
-	path := filepath.Join(home, "sync.log")
+	command := ""
+	if len(arguments) > 0 {
+		command = arguments[0]
+	}
+	switch {
+	case command == "status":
+		return emit(readStatus(home))
+	case command == "configure":
+		return configure(home, os.Stdin)
+	case command == "sync":
+		return recorded(home)
+	case command == "schedule" && len(arguments) == 2 && arguments[1] == "on":
+		return installTask(home)
+	case command == "schedule" && len(arguments) == 2 && arguments[1] == "off":
+		return removeTask()
+	case command == "uninstall":
+		return uninstall(home)
+	default:
+		return errors.New(usage)
+	}
+}
+
+func emit(value any) error { return json.NewEncoder(os.Stdout).Encode(value) }
+
+func stage(name string) { emit(map[string]string{"stage": name}) }
+
+// status 是桌面程序显示的全部内容。
+type status struct {
+	Device    string `json:"device"`
+	UserDir   string `json:"userDir"`
+	SyncDir   string `json:"syncDir"`
+	Problem   string `json:"problem"`
+	Server    string `json:"server"`
+	Username  string `json:"username"`
+	Directory string `json:"directory"`
+	// Configured 表示已经保存过可用的账号。
+	Configured bool     `json:"configured"`
+	Scheduled  bool     `json:"scheduled"`
+	Last       *outcome `json:"last"`
+	Log        string   `json:"log"`
+}
+
+// outcome 是一次同步的结果。计划任务在后台运行，桌面程序只能从文件得知结果。
+type outcome struct {
+	Time       time.Time `json:"time"`
+	Result     string    `json:"result"`
+	Message    string    `json:"message"`
+	Downloaded int       `json:"downloaded"`
+	Uploaded   int       `json:"uploaded"`
+}
+
+const (
+	resultDone        = "done"
+	resultInterrupted = "interrupted"
+	resultFailed      = "failed"
+)
+
+func readStatus(home string) status {
+	value := status{Username: "rime", Directory: "Rime/sync", Scheduled: hasTask(), Log: logPath(home)}
+	if weasel, err := findWeasel(); err != nil {
+		value.Problem = err.Error()
+	} else {
+		value.UserDir = weasel.userDir
+		if installation, err := rime.ReadInstallation(weasel.userDir); err != nil {
+			value.Problem = err.Error()
+		} else {
+			value.Device, value.SyncDir = installation.ID, installation.SyncDir
+		}
+	}
+	if config, err := loadConfig(home); err == nil {
+		value.Configured = true
+		value.Server, value.Username, value.Directory = config.Server, config.Username, config.Directory
+	}
+	if data, err := os.ReadFile(outcomePath(home)); err == nil {
+		var last outcome
+		if json.Unmarshal(data, &last) == nil {
+			value.Last = &last
+		}
+	}
+	return value
+}
+
+func outcomePath(home string) string { return filepath.Join(home, "last.json") }
+
+func logPath(home string) string { return filepath.Join(home, "sync.log") }
+
+var errBusy = errors.New("另一次同步正在进行")
+
+// recorded 执行同步，并把结果写入日志和状态文件。
+func recorded(home string) error {
+	release, err := lock()
+	if err != nil {
+		return err
+	}
+	defer release()
+	path := logPath(home)
 	if info, err := os.Stat(path); err == nil && info.Size() > 1<<20 {
 		os.Rename(path, path+".old")
 	}
@@ -91,54 +150,62 @@ func logged(home string, body func() error) error {
 	}
 	defer file.Close()
 	slog.SetDefault(slog.New(slog.NewTextHandler(file, nil)))
-	if err := body(); err != nil {
+
+	result, err := synchronize(home)
+	result.Time = time.Now()
+	switch {
+	case errors.Is(err, errInterrupted):
+		// 本机词库没有合并完整，所以没有上传，下次同步会重新合并。
+		slog.Info("检测到打字，已中断", "下载", result.Downloaded)
+		result.Result, err = resultInterrupted, nil
+	case err != nil:
 		slog.Error("同步失败", "错误", err)
+		result.Result, result.Message = resultFailed, err.Error()
+	default:
+		slog.Info("同步完成", "下载", result.Downloaded, "上传", result.Uploaded)
+		result.Result = resultDone
+	}
+	data, encodeErr := json.Marshal(result)
+	if encodeErr == nil {
+		encodeErr = mirror.WriteFile(outcomePath(home), data, 0o600)
+	}
+	if encodeErr != nil {
+		slog.Warn("没有保存同步结果", "错误", encodeErr)
+	}
+	if err != nil {
 		return err
 	}
-	return nil
+	return emit(result)
 }
 
-func synchronize(home string) error {
-	release, err := lock()
-	if err != nil {
-		return err
-	}
-	defer release()
+func synchronize(home string) (outcome, error) {
+	var result outcome
 	config, err := loadConfig(home)
 	if err != nil {
-		return err
+		return result, err
 	}
 	weasel, err := findWeasel()
 	if err != nil {
-		return err
+		return result, err
 	}
 	sync, err := newMirror(home, config, weasel)
 	if err != nil {
-		return err
+		return result, err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
-	downloaded, err := sync.Pull(ctx)
-	if err != nil {
-		return fmt.Errorf("下载词库：%w", err)
+	stage("download")
+	if result.Downloaded, err = sync.Pull(ctx); err != nil {
+		return result, fmt.Errorf("下载词库：%w", err)
 	}
-	err = weasel.sync(5 * time.Minute)
-	if errors.Is(err, errInterrupted) {
-		// 本机词库没有合并完整，这时不上传。
-		slog.Info("检测到打字，已中断", "下载", downloaded)
-		fmt.Println("检测到打字，已中断同步。词库没有损坏，下次同步会重新合并。")
-		return nil
+	if err := weasel.sync(5 * time.Minute); err != nil {
+		return result, fmt.Errorf("合并词库：%w", err)
 	}
-	if err != nil {
-		return fmt.Errorf("合并词库：%w", err)
+	stage("upload")
+	if result.Uploaded, err = sync.Push(ctx); err != nil {
+		return result, fmt.Errorf("上传词库：%w", err)
 	}
-	uploaded, err := sync.Push(ctx)
-	if err != nil {
-		return fmt.Errorf("上传词库：%w", err)
-	}
-	slog.Info("同步完成", "下载", downloaded, "上传", uploaded)
-	fmt.Printf("同步完成：下载 %d 个词库，上传 %d 个词库。\n", downloaded, uploaded)
-	return nil
+	return result, nil
 }
 
 func newMirror(home string, config config, weasel weasel) (*mirror.Mirror, error) {
@@ -160,29 +227,27 @@ func newMirror(home string, config config, weasel weasel) (*mirror.Mirror, error
 	}, nil
 }
 
-func setup(home string) error {
+// configure 测试连接后保存设置。密码留空时沿用已保存的密码。
+func configure(home string, input io.Reader) error {
+	var form struct{ Server, Username, Password, Directory string }
+	if err := json.NewDecoder(input).Decode(&form); err != nil {
+		return fmt.Errorf("设置内容无效：%w", err)
+	}
+	next := config{Server: form.Server, Username: form.Username, Directory: form.Directory, password: form.Password}
+	if next.password == "" {
+		previous, err := loadConfig(home)
+		if err != nil {
+			return errors.New("需要填写密码")
+		}
+		// 已保存的密码只发给原来的服务器，更换地址时必须重新填写。
+		if previous.Server != next.Server {
+			return errors.New("更换服务器后需要重新填写密码")
+		}
+		next.password = previous.password
+	}
 	weasel, err := findWeasel()
 	if err != nil {
 		return err
-	}
-	installation, err := rime.ReadInstallation(weasel.userDir)
-	if err != nil {
-		return err
-	}
-	fmt.Printf("用户目录：%s\n本机名称：%s\n同步文件夹：%s\n\n", weasel.userDir, installation.ID, installation.SyncDir)
-
-	previous, _ := loadConfig(home)
-	input := bufio.NewReader(os.Stdin)
-	next := config{
-		Server:    ask(input, "服务器地址", previous.Server),
-		Username:  ask(input, "用户名", fallback(previous.Username, "rime")),
-		Directory: ask(input, "同步目录", fallback(previous.Directory, "Rime/sync")),
-	}
-	if next.password, err = askPassword(input); err != nil {
-		return err
-	}
-	if next.password == "" {
-		next.password = previous.password
 	}
 	sync, err := newMirror(home, next, weasel)
 	if err != nil {
@@ -191,57 +256,21 @@ func setup(home string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if _, err := sync.Client.List(ctx, nil); err != nil {
-		return fmt.Errorf("连接测试：%w", err)
-	}
-	if err := next.save(home); err != nil {
 		return err
 	}
-	if err := installTask(home); err != nil {
-		return fmt.Errorf("创建计划任务：%w", err)
-	}
-	fmt.Println("设置已保存，每小时自动同步一次。正在进行首次同步。")
-	return logged(home, func() error { return synchronize(home) })
+	return next.save(home)
 }
 
 func uninstall(home string) error {
 	if err := removeTask(); err != nil {
-		return fmt.Errorf("删除计划任务：%w", err)
+		return err
 	}
-	for _, name := range []string{"config.json", "state.json", "sync.log", "sync.log.old", programName} {
-		// 正在运行的程序不能删除自己，留下的文件不影响使用。
-		if err := os.Remove(filepath.Join(home, name)); err != nil && !errors.Is(err, os.ErrNotExist) && name != programName {
+	for _, name := range []string{"config.json", "state.json", "last.json", "sync.log", "sync.log.old"} {
+		if err := os.Remove(filepath.Join(home, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}
-	fmt.Println("已删除计划任务和保存的账号，词库没有改动。")
 	return nil
-}
-
-func ask(input *bufio.Reader, label, current string) string {
-	if current != "" {
-		label += "（直接回车使用 " + current + "）"
-	}
-	fmt.Print(label + "：")
-	line, _ := input.ReadString('\n')
-	return fallback(strings.TrimSpace(line), current)
-}
-
-func askPassword(input *bufio.Reader) (string, error) {
-	fmt.Print("密码（输入时不显示）：")
-	defer fmt.Println()
-	if handle := int(os.Stdin.Fd()); term.IsTerminal(handle) {
-		value, err := term.ReadPassword(handle)
-		return string(value), err
-	}
-	line, _ := input.ReadString('\n')
-	return strings.TrimSpace(line), nil
-}
-
-func fallback(value, other string) string {
-	if value == "" {
-		return other
-	}
-	return value
 }
 
 // lock 避免手动同步与计划任务同时运行。
@@ -253,7 +282,7 @@ func lock() (func(), error) {
 	handle, err := windows.CreateMutex(nil, false, name)
 	if errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
 		windows.CloseHandle(handle)
-		return nil, errors.New("另一次同步正在进行")
+		return nil, errBusy
 	}
 	if err != nil {
 		return nil, err

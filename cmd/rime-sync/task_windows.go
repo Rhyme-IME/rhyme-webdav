@@ -16,10 +16,7 @@ import (
 	"github.com/Sor85/rime-webdav/internal/mirror"
 )
 
-const (
-	taskName    = "Rime WebDAV 同步"
-	programName = "rime-sync.exe"
-)
+const taskName = "Rime WebDAV 同步"
 
 // 错过的任务会在开机后补上，使用电池时也会运行。conhost --headless 用来隐藏控制台窗口。
 const taskTemplate = `<?xml version="1.0" encoding="UTF-16"?>
@@ -36,21 +33,10 @@ const taskTemplate = `<?xml version="1.0" encoding="UTF-16"?>
   <Actions Context="Author"><Exec><Command>conhost.exe</Command><Arguments>--headless "%s" sync</Arguments></Exec></Actions>
 </Task>`
 
-// installTask 把程序复制到固定位置再创建任务，下载的文件之后可以删除。
 func installTask(home string) error {
-	program := filepath.Join(home, programName)
-	current, err := os.Executable()
+	program, err := os.Executable()
 	if err != nil {
 		return err
-	}
-	if !strings.EqualFold(current, program) {
-		data, err := os.ReadFile(current)
-		if err != nil {
-			return err
-		}
-		if err := mirror.WriteFile(program, data, 0o755); err != nil {
-			return err
-		}
 	}
 	var escaped bytes.Buffer
 	if err := xml.EscapeText(&escaped, []byte(program)); err != nil {
@@ -65,8 +51,12 @@ func installTask(home string) error {
 	return schtasks("/Create", "/F", "/TN", taskName, "/XML", definition)
 }
 
+func hasTask() bool {
+	return exec.Command("schtasks.exe", "/Query", "/TN", taskName).Run() == nil
+}
+
 func removeTask() error {
-	if exec.Command("schtasks.exe", "/Query", "/TN", taskName).Run() != nil {
+	if !hasTask() {
 		return nil
 	}
 	return schtasks("/Delete", "/F", "/TN", taskName)

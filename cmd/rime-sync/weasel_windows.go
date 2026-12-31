@@ -65,9 +65,11 @@ var errInterrupted = errors.New("检测到打字，已中断合并")
 //
 // 中断是安全的：librime 逐条写入词库，重复合并取较大值，不会累加，下次重新合并即可补全。
 func (w weasel) sync(timeout time.Duration) error {
+	stage("wait")
 	if !waitForPause() {
 		return errInterrupted
 	}
+	stage("merge")
 	command := exec.Command(w.deployer, "/sync")
 	command.Dir = filepath.Dir(w.deployer)
 	if err := command.Start(); err != nil {

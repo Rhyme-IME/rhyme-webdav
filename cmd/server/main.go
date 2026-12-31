@@ -1,4 +1,4 @@
-// server 是部署在 NAS 上的 WebDAV 服务。
+// server 是 WebDAV 服务。
 package main
 
 import (

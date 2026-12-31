@@ -27,13 +27,66 @@ $env:LISTEN_ADDR = '127.0.0.1:5005'
 $server = Start-Process -PassThru -NoNewWindow "$work\server.exe"
 try {
   Start-Sleep 2
-  "http://127.0.0.1:5005`n`n`n$env:DAV_PASSWORD`n" | ./dist/rime-sync.exe setup
-  if ($LASTEXITCODE) { Get-Content "$env:LOCALAPPDATA\rime-sync\sync.log"; throw '首次同步失败' }
+  # 按用户的步骤操作窗口。控件的自动化标识就是界面文件中的名称。
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
+  $shots = New-Item -ItemType Directory -Force ./dist/screenshots
+  $engine = "$env:LOCALAPPDATA\rime-sync\rime-sync.exe"
+  $script:window = $null
+  function Find($id) {
+    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, $id)
+    $script:window.FindFirst('Descendants', $condition)
+  }
+  function Type($id, $text) { (Find $id).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($text) }
+  function Press($id) { (Find $id).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+  function Capture($name) {
+    Start-Sleep 1
+    $r = $script:window.Current.BoundingRectangle
+    $image = [Drawing.Bitmap]::new([int]$r.Width, [int]$r.Height)
+    [Drawing.Graphics]::FromImage($image).CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $image.Size)
+    $image.Save("$shots\$name.png")
+  }
+  function WaitTitle($text) {
+    foreach ($i in 1..120) { $title = (Find 'StateTitle').Current.Name; if ($title -eq $text) { return }; Start-Sleep -Milliseconds 500 }
+    Capture 'unexpected'
+    throw "窗口显示“$title”，应为“$text”：$((Find 'StateDetail').Current.Name)"
+  }
+  function Open-App {
+    $process = Start-Process -PassThru ./dist/RimeSync.exe
+    foreach ($i in 1..60) {
+      Start-Sleep -Milliseconds 500
+      $process.Refresh()
+      if ($process.HasExited) { throw "程序退出：$($process.ExitCode)" }
+      if ($process.MainWindowHandle -ne 0) { break }
+    }
+    $script:window = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+    $process
+  }
+
+  $app = Open-App
+  WaitTitle '未设置服务器'
+  Capture '1-首次打开'
+  Type 'ServerBox' 'http://127.0.0.1:5005'
+  Type 'PasswordInput' 'wrong-password'
+  Press 'SaveButton'
+  foreach ($i in 1..60) { Start-Sleep -Milliseconds 500; if ((Find 'SaveButton').Current.IsEnabled) { break } }
+  Capture '2-密码错误'
+  if (Test-Path "$env:LOCALAPPDATA\rime-sync\config.json") { throw '密码错误时不应保存设置' }
+  Type 'PasswordInput' $env:DAV_PASSWORD
+  Press 'SaveButton'
+  WaitTitle '同步完成'
+  Capture '3-同步完成'
+
   $uploaded = "$work\data\files\Rime\sync\$id\luna_pinyin.userdb.txt"
   if (-not (Select-String -Quiet -Encoding utf8 $uploaded -Pattern '测试词条')) { throw '合并后的词库没有上传' }
   schtasks /Query /TN 'Rime WebDAV 同步'
   if ($LASTEXITCODE) { throw '没有创建计划任务' }
   if (Select-String -Quiet "$env:LOCALAPPDATA\rime-sync\config.json" -SimpleMatch -Pattern $env:DAV_PASSWORD) { throw '密码以明文保存' }
+
+  $toggle = (Find 'ScheduleSwitch').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+  if ($toggle.Current.ToggleState -ne 'On') { throw '自动同步开关没有打开' }
+  (Find 'FolderButton') | Out-Null
+  $second = Start-Process -PassThru ./dist/RimeSync.exe
+  if (-not $second.WaitForExit(20000)) { throw '重复打开时出现了第二个窗口' }
 
   $log = "$env:LOCALAPPDATA\rime-sync\sync.log"
   $before = (Select-String $log -SimpleMatch -Pattern '同步完成' -Encoding utf8).Count
@@ -41,12 +94,21 @@ try {
   foreach ($i in 1..30) { Start-Sleep 2; if ((Select-String $log -SimpleMatch -Pattern '同步完成' -Encoding utf8).Count -gt $before) { break } }
   if ((Select-String $log -SimpleMatch -Pattern '同步完成' -Encoding utf8).Count -le $before) { Get-Content $log; throw '计划任务没有完成同步' }
 
+  # 用深色主题重新打开，检查设置已保存。
+  $app.CloseMainWindow() | Out-Null
+  if (-not $app.WaitForExit(20000)) { throw '关闭窗口后程序没有退出' }
+  Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' AppsUseLightTheme 0
+  $app = Open-App
+  WaitTitle '同步完成'
+  Capture '4-深色'
+  $app.CloseMainWindow() | Out-Null
+
   # 用一份很大的词库拖长合并时间，在合并途中模拟按下字母键。
   $lines = foreach ($i in 1..300000) { "ce shi ${tab}词$i${tab}c=1 d=1 t=1" }
   [IO.File]::WriteAllText("$phone\luna_pinyin.userdb.txt", $snapshot + "`n" + ($lines -join "`n") + "`n")
   $hash = (Get-FileHash $uploaded).Hash
   Add-Type -Namespace Native -Name Keyboard -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);'
-  $sync = Start-Process -PassThru -NoNewWindow ./dist/rime-sync.exe sync
+  $sync = Start-Process -PassThru -NoNewWindow $engine sync
   foreach ($i in 1..600) { if (Get-Process WeaselDeployer -ErrorAction Ignore) { break }; Start-Sleep -Milliseconds 50 }
   Start-Sleep 1
   if (-not (Get-Process WeaselDeployer -ErrorAction Ignore)) { throw '合并太快，没有测到中断' }
@@ -64,10 +126,10 @@ try {
   if (Test-Path "$user\.temp.userdb") { throw '留下了临时词库' }
   if ((Get-FileHash $uploaded).Hash -ne $hash) { throw '中断后上传了不完整的词库' }
 
-  $elapsed = Measure-Command { ./dist/rime-sync.exe sync | Out-Default }
+  $elapsed = Measure-Command { & $engine sync | Out-Default }
   "30 万条词库完整同步用时 $([int]$elapsed.TotalSeconds) 秒"
   if (-not (Select-String -Quiet -Encoding utf8 $uploaded -SimpleMatch -Pattern '词300000')) { Get-Content $log; throw '中断后没有补全合并' }
 
-  ./dist/rime-sync.exe uninstall
+  & $engine uninstall
   if ($LASTEXITCODE) { throw '卸载失败' }
 } finally { Stop-Process $server }

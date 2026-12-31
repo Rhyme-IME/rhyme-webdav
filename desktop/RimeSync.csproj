@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Windows 10 和 11 自带 .NET Framework 4.8，用户不需要安装运行时。 -->
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>RimeSync</AssemblyName>
+    <RootNamespace>RimeSync</RootNamespace>
+    <Product>Rime 词库同步</Product>
+    <AssemblyTitle>Rime 词库同步</AssemblyTitle>
+    <Company>Sor85</Company>
+    <Version>1.0.0</Version>
+    <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+    <!-- 同步引擎由 Go 编译，嵌入后只需分发一个文件。 -->
+    <EnginePath Condition="'$(EnginePath)' == ''">..\dist\rime-sync.exe</EnginePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+    <PackageReference Include="Costura.Fody" Version="6.0.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- JSON 解析。编译 XAML 时还需要它依赖的 System.Web。 -->
+    <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
+    <Resource Include="Assets\icon.ico" />
+    <Resource Include="Assets\icon.png" />
+    <EmbeddedResource Include="$(EnginePath)" LogicalName="engine.exe" />
+  </ItemGroup>
+  <Target Name="CheckEngine" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(EnginePath)')" Text="缺少同步引擎 $(EnginePath)，需要先用 go build 编译 cmd/rime-sync。" />
+  </Target>
+</Project>

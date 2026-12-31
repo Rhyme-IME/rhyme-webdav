@@ -3,13 +3,13 @@
 在手机与电脑之间同步 Rime 个人词库。包含两部分：
 
 - **服务端**：部署在服务器上的 WebDAV 服务，保存各设备的词库快照。
-- **`rime-sync.exe`**：在 Windows 上让小狼毫定时与服务端同步。
+- **`RimeSync.exe`**：Windows 桌面程序，让小狼毫定时与服务端同步。
 
 手机端使用 [rime-ios](https://github.com/Sor85/rime-ios)，它自带 WebDAV 同步。
 
 ## 同步方式
 
-小狼毫只读写本地文件夹，所以由 `rime-sync` 依次执行三步：下载其他设备的词库，调用小狼毫的“用户资料同步”合并，上传本机词库。词频由 librime 合并，不会互相覆盖。每台设备只写自己的目录，服务端不提供删除和移动操作。
+小狼毫只读写本地文件夹，所以由 `RimeSync` 依次执行三步：下载其他设备的词库，调用小狼毫的“用户资料同步”合并，上传本机词库。词频由 librime 合并，不会互相覆盖。每台设备只写自己的目录，服务端不提供删除和移动操作。
 
 同步内容是 `*.userdb.txt` 词库快照，包括自造词和词频。`*.custom.yaml` 等配置文件不同步。语法模型也不同步，需要在两端各自安装。
 
@@ -57,10 +57,10 @@ App 在打开时自动同步，也可以点按“立即同步”。只使用键�
 
 ## 设置 Windows
 
-1. 在[最近一次成功的构建](../../actions/workflows/build.yml)中下载 `rime-sync-windows`，解压后双击 `rime-sync.exe`。
-2. 填写与手机相同的服务器、账号和同步目录。
+1. 在[最近一次成功的构建](../../actions/workflows/build.yml)中下载 `rime-sync-windows`，解压后打开 `RimeSync.exe`。支持 64 位的 Windows 10 和 11，不需要安装其他运行环境。
+2. 填写与手机相同的服务器、账号和同步目录，点按“测试并保存”。
 
-程序会立即同步一次，并创建每小时运行的计划任务。之后双击它可立即同步。不需要修改小狼毫的设置，也不需要手动执行“用户资料同步”。
+连接成功后会立即同步一次，并打开“自动同步”，每小时在后台运行，关闭窗口不受影响。需要立即同步时，打开程序点按“立即同步”。不需要修改小狼毫的设置，也不需要手动执行“用户资料同步”。
 
 首次使用时依次在电脑、手机、电脑上各同步一次，两端的词库就会一致。
 
@@ -69,13 +69,14 @@ App 在打开时自动同步，也可以点按“立即同步”。只使用键�
 - 设置和日志在 `%LOCALAPPDATA%\rime-sync`。
 - 合并词库时小狼毫会暂停中文输入，这是它自身的机制。合并在打字停顿 3 秒后开始，其间一旦按下字母键，立即中断并恢复输入，本次不上传，下次同步重新合并。触发中断的前几个字母可能直接以英文上屏。
 - 检测打字只在合并前后进行，只判断是否按过字母键，不记录内容。
-- `rime-sync.exe uninstall` 删除计划任务和保存的账号，不影响词库。
+- 卸载时在终端运行 `%LOCALAPPDATA%\rime-sync\rime-sync.exe uninstall`，会删除计划任务和保存的账号，不影响词库。之后可以删除该目录和 `RimeSync.exe`。
 
 ## 开发
 
 ```bash
 go test ./...
-GOOS=windows GOARCH=amd64 go build -o dist/rime-sync.exe ./cmd/rime-sync
+GOOS=windows GOARCH=amd64 go build -o dist/rime-sync.exe ./cmd/rime-sync   # 同步引擎，会嵌入桌面程序
+dotnet build desktop -c Release                                            # 需要 .NET SDK 10
 ```
 
 ## 许可

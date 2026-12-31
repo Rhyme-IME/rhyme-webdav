@@ -25,7 +25,7 @@ jobs:
 
   windows:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -34,15 +34,23 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go build -trimpath -ldflags="-s -w" -o dist/rime-sync.exe ./cmd/rime-sync
+      - run: dotnet build desktop -c Release -o dist/desktop
+      - run: Copy-Item dist/desktop/RimeSync.exe dist/
       - name: 用真实的小狼毫测试同步
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/test-weasel.ps1
       - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: dist/screenshots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
         with:
           name: rime-sync-windows
-          path: dist/rime-sync.exe
+          path: dist/RimeSync.exe
 
   image:
     needs: [test, windows]

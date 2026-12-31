@@ -1,11 +1,12 @@
 # rime-webdav
 
-Rime 个人词库同步：NAS 上的 WebDAV 服务端，以及 Windows 小狼毫的同步程序。手机端在 rime-ios 仓库。
+Rime 个人词库同步：WebDAV 服务端，以及 Windows 小狼毫的同步程序。手机端在 rime-ios 仓库。
 
 ## 目录
 
 - `cmd/server`、`internal/server`：服务端。
-- `cmd/rime-sync`：Windows 程序，只在 Windows 上编译。
+- `cmd/rime-sync`：Windows 同步引擎，命令行程序，逐行输出 JSON。计划任务直接运行它。
+- `desktop`：Windows 桌面程序（WPF），内嵌同步引擎，只负责界面。图标由 `Assets/icon.py` 生成。
 - `internal/mirror`：WebDAV 客户端和快照搬运。规则与 rime-ios 的 `Packages/RimeSync` 一致，修改时两边都要检查。
 - `unraid`：Unraid 容器模板。
 

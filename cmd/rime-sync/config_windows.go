@@ -28,20 +28,20 @@ func configPath(home string) string { return filepath.Join(home, "config.json") 
 func loadConfig(home string) (config, error) {
 	data, err := os.ReadFile(configPath(home))
 	if errors.Is(err, os.ErrNotExist) {
-		return config{}, errors.New("还没有设置服务器，需要先运行 rime-sync setup")
+		return config{}, errors.New("还没有设置服务器")
 	}
 	if err != nil {
 		return config{}, err
 	}
 	var value config
 	if err := json.Unmarshal(data, &value); err != nil {
-		return config{}, fmt.Errorf("设置文件损坏，需要重新运行 rime-sync setup：%w", err)
+		return config{}, fmt.Errorf("设置文件损坏，需要重新填写：%w", err)
 	}
 	plain, err := dpapi(value.Protected, func(in, out *windows.DataBlob) error {
 		return windows.CryptUnprotectData(in, nil, nil, 0, nil, windows.CRYPTPROTECT_UI_FORBIDDEN, out)
 	})
 	if err != nil {
-		return config{}, fmt.Errorf("无法解密保存的密码，需要重新运行 rime-sync setup：%w", err)
+		return config{}, fmt.Errorf("无法解密保存的密码，需要重新填写：%w", err)
 	}
 	value.password = string(plain)
 	return value, nil
