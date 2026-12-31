@@ -41,7 +41,7 @@ public sealed class Tray : IDisposable
     private void ShowMenu()
     {
         // 菜单不属于任何窗口，收不到主题变化，所以每次重新创建。
-        var menu = new ContextMenu();
+        var menu = new ContextMenu { Style = (Style)Application.Current.FindResource("TrayMenu") };
         menu.Items.Add(Item("打开", open));
         menu.Items.Add(Item("退出", exit));
         menu.IsOpen = true;
