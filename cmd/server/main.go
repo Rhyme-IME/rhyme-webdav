@@ -16,7 +16,7 @@ import (
 	"github.com/Sor85/rime-webdav/internal/server"
 )
 
-const minPasswordLength = 12
+const minPasswordLength = 8
 
 func main() {
 	address := env("LISTEN_ADDR", ":8080")

@@ -27,7 +27,7 @@
    ```
 
 2. 把 [`unraid/rime-webdav.xml`](unraid/rime-webdav.xml) 放到 `/boot/config/plugins/dockerMan/templates-user/my-rime-webdav.xml`。
-3. 在“Docker → 添加容器”中选择 `rime-webdav` 模板，填写至少 12 个字符的密码后应用。
+3. 在“Docker → 添加容器”中选择 `rime-webdav` 模板，填写至少 8 个字符的密码后应用。
 
 ### 其他 Docker 环境
 
@@ -35,7 +35,7 @@
 docker run -d --name rime-webdav --restart unless-stopped \
   --read-only --cap-drop ALL --security-opt no-new-privileges \
   -p 5005:8080 -v /path/to/data:/data \
-  -e DAV_USERNAME=rime -e DAV_PASSWORD='至少 12 个字符的密码' \
+  -e DAV_USERNAME=rime -e DAV_PASSWORD='至少 8 个字符的密码' \
   ghcr.io/sor85/rime-webdav:latest
 ```
 
