@@ -1,0 +1,76 @@
+# rime-webdav
+
+在手机与电脑之间同步 Rime 个人词库。包含两部分：
+
+- **服务端**：部署在 NAS 上的 WebDAV 服务，保存各设备的词库快照。
+- **`rime-sync.exe`**：在 Windows 上让小狼毫定时与服务端同步。
+
+手机端使用 [rime-ios](https://github.com/Sor85/rime-ios)，它自带 WebDAV 同步。
+
+## 同步方式
+
+小狼毫只读写本地文件夹，所以由 `rime-sync` 依次执行三步：下载其他设备的词库，调用小狼毫的“用户资料同步”合并，上传本机词库。词频由 librime 合并，不会互相覆盖。每台设备只写自己的目录，服务端不提供删除和移动操作。
+
+同步内容是 `*.userdb.txt` 词库快照，包括自造词和词频。`*.custom.yaml` 等配置文件不同步。两端使用的词典名必须相同，例如都使用万象标准版的 `wanxiang`。
+
+## 部署服务端
+
+### Unraid
+
+1. 建立数据目录并设置所有者：
+
+   ```bash
+   mkdir -p /mnt/user/System/appdata/rime-webdav
+   chown 99:100 /mnt/user/System/appdata/rime-webdav
+   ```
+
+2. 把 [`unraid/rime-webdav.xml`](unraid/rime-webdav.xml) 放到 `/boot/config/plugins/dockerMan/templates-user/my-rime-webdav.xml`。
+3. 在“Docker → 添加容器”中选择 `rime-webdav` 模板，填写至少 12 个字符的密码后应用。
+
+### 其他 Docker 环境
+
+```bash
+docker run -d --name rime-webdav --restart unless-stopped \
+  --read-only --cap-drop ALL --security-opt no-new-privileges \
+  -p 5005:8080 -v /path/to/data:/data \
+  -e DAV_USERNAME=rime -e DAV_PASSWORD='至少 12 个字符的密码' \
+  ghcr.io/sor85/rime-webdav:latest
+```
+
+数据目录需要允许 UID 99、GID 100 写入，也可以用 `--user` 换成其他用户。
+
+服务使用 HTTP，账号和词库以明文传输，只适合局域网。需要在外网使用时，应放在提供 HTTPS 的反向代理或 VPN 之后。
+
+## 设置手机
+
+打开 Rime App 的“WebDAV 同步”：
+
+| 项目 | 内容 |
+| --- | --- |
+| 服务器 | `http://<NAS 地址>:5005` |
+| 用户名、密码 | 部署时设置的账号 |
+| 同步目录 | `Rime/sync` |
+
+## 设置 Windows
+
+1. 在[最近一次成功的构建](../../actions/workflows/build.yml)中下载 `rime-sync-windows`，解压后双击 `rime-sync.exe`。
+2. 填写与手机相同的服务器、账号和同步目录。
+
+程序会立即同步一次，并创建每小时运行的计划任务。之后双击它可立即同步。
+
+- 本机名称和同步文件夹取自小狼毫用户目录中的 `installation.yaml`，程序不修改该文件。
+- 密码用 Windows DPAPI 加密，只有当前用户能解密。
+- 设置和日志在 `%LOCALAPPDATA%\rime-sync`。
+- 同步时小狼毫会短暂进入维护状态，其间不能输入中文。
+- `rime-sync.exe uninstall` 删除计划任务和保存的账号，不影响词库。
+
+## 开发
+
+```bash
+go test ./...
+GOOS=windows GOARCH=amd64 go build -o dist/rime-sync.exe ./cmd/rime-sync
+```
+
+## 许可
+
+[MIT](LICENSE)

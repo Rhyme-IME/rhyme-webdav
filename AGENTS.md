@@ -1,0 +1,22 @@
+# rime-webdav
+
+Rime 个人词库同步：NAS 上的 WebDAV 服务端，以及 Windows 小狼毫的同步程序。手机端在 rime-ios 仓库。
+
+## 目录
+
+- `cmd/server`、`internal/server`：服务端。
+- `cmd/rime-sync`：Windows 程序，只在 Windows 上编译。
+- `internal/mirror`：WebDAV 客户端和快照搬运。规则与 rime-ios 的 `Packages/RimeSync` 一致，修改时两边都要检查。
+- `unraid`：Unraid 容器模板。
+
+## 验证
+
+`go vet ./... && GOOS=windows go vet ./... && go test -race ./...`。`scripts/test-weasel.ps1` 会安装小狼毫，只在 GitHub Actions 中运行。
+
+## 约定
+
+- 每台设备只写自己的 `installation_id` 目录。服务端不开放删除和移动，客户端也不提供。
+- 上传和下载都先写临时文件再改名，中断时不能留下半份词库，否则会被其他设备合并。
+- 词频合并只由 librime 完成，本项目不解析词库内容。
+- 不修改用户的 `installation.yaml`。
+- 日志不记录密码和词库内容。

@@ -1,0 +1,88 @@
+name: 测试并发布
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build -trimpath -ldflags="-s -w" -o dist/rime-sync.exe ./cmd/rime-sync
+      - name: 用真实的小狼毫测试同步
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/test-weasel.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rime-sync-windows
+          path: dist/rime-sync.exe
+
+  image:
+    needs: [test, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: 检查容器能启动
+        run: |
+          set -euo pipefail
+          docker buildx build --load -t rime-webdav:smoke .
+          mkdir data && sudo chown 99:100 data
+          password=$(openssl rand -hex 16)
+          docker run -d --name smoke -p 127.0.0.1:5005:8080 --read-only --cap-drop=ALL \
+            --security-opt=no-new-privileges -v "$PWD/data:/data" -e DAV_PASSWORD="$password" rime-webdav:smoke
+          trap 'docker logs smoke' EXIT
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:5005/.healthz
+          docker exec smoke /server healthcheck
+          curl -fsS -u "rime:$password" -X MKCOL http://127.0.0.1:5005/Rime/
+          curl -fsS -u "rime:$password" -T go.mod http://127.0.0.1:5005/Rime/test.txt
+          cmp go.mod data/files/Rime/test.txt
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=tag
+            type=sha
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

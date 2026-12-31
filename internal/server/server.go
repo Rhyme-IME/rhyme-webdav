@@ -1,0 +1,207 @@
+// Package server 提供 Rime 词库同步所需的最小 WebDAV 服务。
+package server
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"errors"
+	"io"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"golang.org/x/net/webdav"
+)
+
+const (
+	// HealthPath 不需要登录。以点开头的路径不对外开放，所以不会与用户文件冲突。
+	HealthPath = "/.healthz"
+
+	filesDir = "files"
+	tempDir  = "tmp"
+	maxBody  = 256 << 20
+)
+
+// Config 是服务的全部设置。
+type Config struct {
+	DataDir  string
+	Username string
+	Password string
+	// FailureDelay 是登录失败后的等待时间，用来减慢密码猜测。
+	FailureDelay time.Duration
+}
+
+type handler struct {
+	config Config
+	root   *os.Root
+	dav    *webdav.Handler
+}
+
+// New 准备数据目录并返回 HTTP 处理器。
+//
+// 上传先写入 tmp 再改名到 files，两者必须在同一个文件系统，所以都放在 DataDir 下。
+func New(config Config) (http.Handler, error) {
+	if config.Username == "" || config.Password == "" {
+		return nil, errors.New("用户名和密码不能为空")
+	}
+	root, err := os.OpenRoot(config.DataDir)
+	if err != nil {
+		return nil, err
+	}
+	// 上次异常退出时可能留下没有传完的文件。
+	if err := root.RemoveAll(tempDir); err != nil {
+		return nil, err
+	}
+	for _, dir := range []string{filesDir, tempDir} {
+		if err := root.Mkdir(dir, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+			return nil, err
+		}
+	}
+	return &handler{
+		config: config,
+		root:   root,
+		dav: &webdav.Handler{
+			FileSystem: webdav.Dir(filepath.Join(config.DataDir, filesDir)),
+			LockSystem: webdav.NewMemLS(),
+		},
+	}, nil
+}
+
+func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == HealthPath {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	start := time.Now()
+	recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+	h.serve(recorder, r)
+	slog.Info("请求", "method", r.Method, "path", r.URL.Path, "status", recorder.status,
+		"remote", r.RemoteAddr, "ms", time.Since(start).Milliseconds())
+}
+
+func (h *handler) serve(w http.ResponseWriter, r *http.Request) {
+	if !h.authorized(r) {
+		time.Sleep(h.config.FailureDelay)
+		w.Header().Set("WWW-Authenticate", `Basic realm="Rime", charset="UTF-8"`)
+		http.Error(w, "需要登录", http.StatusUnauthorized)
+		return
+	}
+	name, ok := cleanPath(r.URL.Path)
+	if !ok {
+		http.Error(w, "路径无效", http.StatusBadRequest)
+		return
+	}
+	switch r.Method {
+	case http.MethodPut:
+		h.put(w, r, name)
+	case http.MethodOptions, http.MethodGet, http.MethodHead, "PROPFIND", "MKCOL":
+		h.dav.ServeHTTP(w, r)
+	default:
+		// 同步不需要删除和移动。不开放这些操作，客户端出错时也不会丢掉其他设备的词库。
+		w.Header().Set("Allow", "OPTIONS, GET, HEAD, PUT, PROPFIND, MKCOL")
+		http.Error(w, "不支持的操作", http.StatusMethodNotAllowed)
+	}
+}
+
+func (h *handler) authorized(r *http.Request) bool {
+	username, password, ok := r.BasicAuth()
+	// 先取摘要再比较，耗时与内容和长度都无关。
+	userOK := equal(username, h.config.Username)
+	passwordOK := equal(password, h.config.Password)
+	return ok && userOK && passwordOK
+}
+
+func equal(a, b string) bool {
+	x, y := sha256.Sum256([]byte(a)), sha256.Sum256([]byte(b))
+	return subtle.ConstantTimeCompare(x[:], y[:]) == 1
+}
+
+// put 写完整个文件后再替换旧文件。
+//
+// webdav.Handler 会先清空目标文件再写入，手机中途断网会留下半份词库，被其他设备合并。
+func (h *handler) put(w http.ResponseWriter, r *http.Request, name string) {
+	if name == "" || strings.HasSuffix(r.URL.Path, "/") {
+		http.Error(w, "目标不是文件", http.StatusMethodNotAllowed)
+		return
+	}
+	target := path.Join(filesDir, name)
+	if info, err := h.root.Stat(path.Dir(target)); err != nil || !info.IsDir() {
+		http.Error(w, "上级目录不存在", http.StatusConflict)
+		return
+	}
+	existing, err := h.root.Stat(target)
+	if err == nil && existing.IsDir() {
+		http.Error(w, "目标是目录", http.StatusMethodNotAllowed)
+		return
+	}
+	created := err != nil
+
+	temp := path.Join(tempDir, rand.Text())
+	defer h.root.Remove(temp)
+	if err := h.write(temp, http.MaxBytesReader(w, r.Body, maxBody)); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "文件过大", http.StatusRequestEntityTooLarge)
+			return
+		}
+		slog.Error("写入失败", "path", name, "error", err)
+		http.Error(w, "写入失败", http.StatusInternalServerError)
+		return
+	}
+	if err := h.root.Rename(temp, target); err != nil {
+		slog.Error("替换失败", "path", name, "error", err)
+		http.Error(w, "写入失败", http.StatusInternalServerError)
+		return
+	}
+	if created {
+		w.WriteHeader(http.StatusCreated)
+	} else {
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (h *handler) write(name string, body io.Reader) error {
+	file, err := h.root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(file, body)
+	return errors.Join(err, func() error {
+		if err != nil {
+			return nil
+		}
+		return file.Sync()
+	}(), file.Close())
+}
+
+// cleanPath 返回不带首尾斜杠的相对路径。隐藏文件、反斜杠和路径穿越一律拒绝。
+func cleanPath(raw string) (string, bool) {
+	trimmed := strings.Trim(raw, "/")
+	if trimmed == "" {
+		return "", true
+	}
+	for part := range strings.SplitSeq(trimmed, "/") {
+		if part == "" || strings.HasPrefix(part, ".") || strings.ContainsAny(part, "\\\x00") {
+			return "", false
+		}
+	}
+	return trimmed, true
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(status int) {
+	r.status = status
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
