@@ -20,6 +20,7 @@ func start(t *testing.T) (*httptest.Server, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { handler.Close() })
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	return server, data

@@ -37,7 +37,8 @@ type Config struct {
 	FailureDelay time.Duration
 }
 
-type handler struct {
+// Handler 处理 WebDAV 请求，用完后需要关闭。
+type Handler struct {
 	config Config
 	root   *os.Root
 	dav    *webdav.Handler
@@ -46,7 +47,7 @@ type handler struct {
 // New 准备数据目录并返回 HTTP 处理器。
 //
 // 上传先写入 tmp 再改名到 files，两者必须在同一个文件系统，所以都放在 DataDir 下。
-func New(config Config) (http.Handler, error) {
+func New(config Config) (_ *Handler, err error) {
 	if config.Username == "" || config.Password == "" {
 		return nil, errors.New("用户名和密码不能为空")
 	}
@@ -54,6 +55,11 @@ func New(config Config) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	defer func() {
+		if err != nil {
+			root.Close()
+		}
+	}()
 	// 上次异常退出时可能留下没有传完的文件。
 	if err := root.RemoveAll(tempDir); err != nil {
 		return nil, err
@@ -63,7 +69,7 @@ func New(config Config) (http.Handler, error) {
 			return nil, err
 		}
 	}
-	return &handler{
+	return &Handler{
 		config: config,
 		root:   root,
 		dav: &webdav.Handler{
@@ -73,7 +79,10 @@ func New(config Config) (http.Handler, error) {
 	}, nil
 }
 
-func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+// Close 释放数据目录。Windows 上目录被占用时不能删除或移动。
+func (h *Handler) Close() error { return h.root.Close() }
+
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == HealthPath {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -85,7 +94,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"remote", r.RemoteAddr, "ms", time.Since(start).Milliseconds())
 }
 
-func (h *handler) serve(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	if !h.authorized(r) {
 		time.Sleep(h.config.FailureDelay)
 		w.Header().Set("WWW-Authenticate", `Basic realm="Rime", charset="UTF-8"`)
@@ -109,7 +118,7 @@ func (h *handler) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *handler) authorized(r *http.Request) bool {
+func (h *Handler) authorized(r *http.Request) bool {
 	username, password, ok := r.BasicAuth()
 	// 先取摘要再比较，耗时与内容和长度都无关。
 	userOK := equal(username, h.config.Username)
@@ -125,7 +134,7 @@ func equal(a, b string) bool {
 // put 写完整个文件后再替换旧文件。
 //
 // webdav.Handler 会先清空目标文件再写入，手机中途断网会留下半份词库，被其他设备合并。
-func (h *handler) put(w http.ResponseWriter, r *http.Request, name string) {
+func (h *Handler) put(w http.ResponseWriter, r *http.Request, name string) {
 	if name == "" || strings.HasSuffix(r.URL.Path, "/") {
 		http.Error(w, "目标不是文件", http.StatusMethodNotAllowed)
 		return
@@ -166,7 +175,7 @@ func (h *handler) put(w http.ResponseWriter, r *http.Request, name string) {
 	}
 }
 
-func (h *handler) write(name string, body io.Reader) error {
+func (h *Handler) write(name string, body io.Reader) error {
 	file, err := h.root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return err

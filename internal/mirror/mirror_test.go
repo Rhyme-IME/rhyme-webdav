@@ -20,6 +20,7 @@ func start(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { handler.Close() })
 	s := httptest.NewServer(handler)
 	t.Cleanup(s.Close)
 	return s.URL

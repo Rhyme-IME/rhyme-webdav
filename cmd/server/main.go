@@ -43,6 +43,7 @@ func serve(address string) error {
 	if err != nil {
 		return fmt.Errorf("数据目录不可用：%w", err)
 	}
+	defer handler.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	httpServer := &http.Server{
