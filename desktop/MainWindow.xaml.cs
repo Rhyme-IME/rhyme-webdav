@@ -169,23 +169,31 @@ public partial class MainWindow
         else ShowNotice(InfoBarSeverity.Success, "设置已保存", "");
     });
 
-    private async void OnSchedule(object sender, RoutedEventArgs e) => await RunAsync(async () =>
+    // 读屏软件拨动开关时没有 Click 事件，所以监听状态变化，并忽略由程序自己更新的情况。
+    private async void OnSchedule(object sender, RoutedEventArgs e)
     {
-        try
+        var isOn = ScheduleSwitch.IsChecked == true;
+        if (isOn == status.Scheduled) return;
+        await RunAsync(async () =>
         {
-            await Engine.ScheduleAsync(ScheduleSwitch.IsChecked == true);
-        }
-        finally
-        {
-            await RefreshAsync(false);
-        }
-    });
+            try
+            {
+                await Engine.ScheduleAsync(isOn);
+            }
+            finally
+            {
+                await RefreshAsync(false);
+            }
+        });
+    }
 
     private void OnAutostart(object sender, RoutedEventArgs e)
     {
+        var isOn = AutostartSwitch.IsChecked == true;
+        if (isOn == Autostart.IsEnabled) return;
         try
         {
-            Autostart.IsEnabled = AutostartSwitch.IsChecked == true;
+            Autostart.IsEnabled = isOn;
         }
         catch (Exception error)
         {
