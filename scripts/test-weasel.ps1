@@ -36,7 +36,7 @@ try {
     $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, $id)
     $script:window.FindFirst('Descendants', $condition)
   }
-  function Type($id, $text) { (Find $id).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($text) }
+  function Fill($id, $text) { (Find $id).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($text) }
   function Press($id) { (Find $id).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
   function Capture($name) {
     Start-Sleep 1
@@ -48,7 +48,7 @@ try {
   function WaitTitle($text) {
     foreach ($i in 1..120) { $title = (Find 'StateTitle').Current.Name; if ($title -eq $text) { return }; Start-Sleep -Milliseconds 500 }
     Capture 'unexpected'
-    throw "窗口显示“$title”，应为“$text”：$((Find 'StateDetail').Current.Name)"
+    throw "窗口显示 [$title]，应为 [$text]：$((Find 'StateDetail').Current.Name)"
   }
   function Open-App {
     $process = Start-Process -PassThru ./dist/RimeSync.exe
@@ -65,13 +65,13 @@ try {
   $app = Open-App
   WaitTitle '未设置服务器'
   Capture '1-首次打开'
-  Type 'ServerBox' 'http://127.0.0.1:5005'
-  Type 'PasswordInput' 'wrong-password'
+  Fill 'ServerBox' 'http://127.0.0.1:5005'
+  Fill 'PasswordInput' 'wrong-password'
   Press 'SaveButton'
   foreach ($i in 1..60) { Start-Sleep -Milliseconds 500; if ((Find 'SaveButton').Current.IsEnabled) { break } }
   Capture '2-密码错误'
   if (Test-Path "$env:LOCALAPPDATA\rime-sync\config.json") { throw '密码错误时不应保存设置' }
-  Type 'PasswordInput' $env:DAV_PASSWORD
+  Fill 'PasswordInput' $env:DAV_PASSWORD
   Press 'SaveButton'
   WaitTitle '同步完成'
   Capture '3-同步完成'
