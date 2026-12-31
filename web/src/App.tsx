@@ -56,7 +56,7 @@ export default function App() {
   }
 
   return (
-    <ScrollArea className="h-dvh text-[14px] leading-[1.5]">
+    <ScrollArea className="h-dvh">
       {signedOut ? (
         <LoginForm onSuccess={() => setSignedOut(false)} />
       ) : (

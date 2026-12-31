@@ -61,6 +61,7 @@ func newUI(server *Handler, files fs.FS) *ui {
 	mux.HandleFunc("POST "+uiPath+"api/login", u.login)
 	mux.HandleFunc("POST "+uiPath+"api/logout", u.logout)
 	mux.HandleFunc("GET "+uiPath+"api/status", u.status)
+	mux.HandleFunc("GET "+uiPath+"api/entries", u.entries)
 	mux.Handle("GET "+uiPath, http.StripPrefix(uiPath, static(files)))
 	u.http = http.NewCrossOriginProtection().Handler(mux)
 	return u

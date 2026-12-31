@@ -1,9 +1,10 @@
 import { IconAlertTriangle, IconBook2, IconDevices } from "@tabler/icons-react"
 
+import { Dictionary } from "@/components/dictionary"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
 import { formatSize, formatTime, type Status } from "@/lib/api"
 
 /** 客户端应填写的服务器地址，即去掉网页界面自身路径后的地址。 */
@@ -61,6 +62,9 @@ export function Devices({ status }: { status: Status }) {
                           {formatSize(snapshot.size)}，更新于 {formatTime(snapshot.modified)}
                         </ItemDescription>
                       </ItemContent>
+                      <ItemActions>
+                        <Dictionary device={device} name={snapshot.name} />
+                      </ItemActions>
                     </Item>
                   ))}
                 </ItemContent>

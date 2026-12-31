@@ -13,6 +13,12 @@ export type Status = {
   events: Activity[]
 }
 
+export type EntryPage = {
+  total: number
+  pageSize: number
+  entries: { text: string; code: string; count: number }[]
+}
+
 export class Unauthorized extends Error {}
 
 async function request(path: string, init?: RequestInit) {
@@ -29,6 +35,10 @@ async function request(path: string, init?: RequestInit) {
 
 export async function fetchStatus(): Promise<Status> {
   return (await request("status")).json()
+}
+
+export async function fetchEntries(form: Record<string, string>): Promise<EntryPage> {
+  return (await request("entries?" + new URLSearchParams(form))).json()
 }
 
 export async function login(username: string, password: string) {
