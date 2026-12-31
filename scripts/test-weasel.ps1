@@ -115,7 +115,8 @@ try {
     throw $message
   }
   $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-  function Get-Autostart { (Get-ItemProperty $run).PSObject.Properties['RimeSync'].Value }
+  # 全新的系统里还没有这个注册表键。
+  function Get-Autostart { (Get-Item $run -ErrorAction Ignore)?.GetValue('RimeSync') }
   $autostart = (Find 'AutostartSwitch').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
   if ($autostart.Current.ToggleState -ne 'Off' -or (Get-Autostart)) { throw '开机自启应默认关闭' }
   $autostart.Toggle()
