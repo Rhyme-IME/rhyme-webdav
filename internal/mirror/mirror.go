@@ -179,7 +179,7 @@ func (m *Mirror) snapshots() ([]string, error) {
 	}
 	var names []string
 	for _, entry := range entries {
-		if entry.Type().IsRegular() && strings.HasSuffix(entry.Name(), snapshotSuffix) {
+		if entry.Type().IsRegular() && strings.HasSuffix(entry.Name(), snapshotSuffix) && IsSafeName(entry.Name()) {
 			names = append(names, entry.Name())
 		}
 	}

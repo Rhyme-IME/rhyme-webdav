@@ -122,7 +122,14 @@ func synchronize(home string) error {
 	if err != nil {
 		return fmt.Errorf("下载词库：%w", err)
 	}
-	if err := weasel.sync(5 * time.Minute); err != nil {
+	err = weasel.sync(5 * time.Minute)
+	if errors.Is(err, errInterrupted) {
+		// 本机词库没有合并完整，这时不上传。
+		slog.Info("检测到打字，已中断", "下载", downloaded)
+		fmt.Println("检测到打字，已中断同步。词库没有损坏，下次同步会重新合并。")
+		return nil
+	}
+	if err != nil {
 		return fmt.Errorf("合并词库：%w", err)
 	}
 	uploaded, err := sync.Push(ctx)

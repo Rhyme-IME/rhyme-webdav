@@ -86,6 +86,7 @@ func Test只搬运本机词库快照(t *testing.T) {
 	pc, phone := device(t, address, "windows"), device(t, address, "iphone")
 	pc.write(t, "windows", dict, "原始")
 	pc.write(t, "windows", "default.custom.yaml", "patch:")
+	pc.write(t, "windows", ".temp.userdb.txt", "临时词库")
 	expect(t, "上传", 1, pc.Push)
 	phone.write(t, "windows", dict, "被改过")
 	phone.write(t, "iphone", dict, "本机")

@@ -2,7 +2,7 @@
 
 在手机与电脑之间同步 Rime 个人词库。包含两部分：
 
-- **服务端**：部署在 NAS 上的 WebDAV 服务，保存各设备的词库快照。
+- **服务端**：部署在服务器上的 WebDAV 服务，保存各设备的词库快照。
 - **`rime-sync.exe`**：在 Windows 上让小狼毫定时与服务端同步。
 
 手机端使用 [rime-ios](https://github.com/Sor85/rime-ios)，它自带 WebDAV 同步。
@@ -47,7 +47,7 @@ docker run -d --name rime-webdav --restart unless-stopped \
 
 | 项目 | 内容 |
 | --- | --- |
-| 服务器 | `http://<NAS 地址>:5005` |
+| 服务器 | `http://<服务器地址>:5005` |
 | 用户名、密码 | 部署时设置的账号 |
 | 同步目录 | `Rime/sync` |
 
@@ -61,7 +61,8 @@ docker run -d --name rime-webdav --restart unless-stopped \
 - 本机名称和同步文件夹取自小狼毫用户目录中的 `installation.yaml`，程序不修改该文件。
 - 密码用 Windows DPAPI 加密，只有当前用户能解密。
 - 设置和日志在 `%LOCALAPPDATA%\rime-sync`。
-- 同步时小狼毫会短暂进入维护状态，其间不能输入中文。
+- 合并词库时小狼毫会暂停中文输入，这是它自身的机制。合并在打字停顿 3 秒后开始，其间一旦按下字母键，立即中断并恢复输入，本次不上传，下次同步重新合并。触发中断的前几个字母可能直接以英文上屏。
+- 检测打字只在合并前后进行，只判断是否按过字母键，不记录内容。
 - `rime-sync.exe uninstall` 删除计划任务和保存的账号，不影响词库。
 
 ## 开发
