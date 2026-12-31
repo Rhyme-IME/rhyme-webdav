@@ -2,7 +2,7 @@ import { IconAlertTriangle, IconDownload, IconLock, IconUpload } from "@tabler/i
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
-import { formatTime, type Activity } from "@/lib/api"
+import { displayPath, formatTime, type Activity, type Device } from "@/lib/api"
 
 const kinds = {
   upload: { icon: IconUpload, title: "上传" },
@@ -11,7 +11,7 @@ const kinds = {
   failed: { icon: IconAlertTriangle, title: "请求失败" },
 }
 
-export function Activities({ events }: { events: Activity[] }) {
+export function Activities({ events, devices }: { events: Activity[]; devices: Device[] }) {
   return (
     <Card>
       <CardHeader>
@@ -35,7 +35,7 @@ export function Activities({ events }: { events: Activity[] }) {
                   <ItemContent className="min-w-0">
                     <ItemTitle>{event.kind === "failed" ? `${title}（${event.status}）` : title}</ItemTitle>
                     <ItemDescription className="break-all">
-                      {event.path ? `${event.path}，来自 ${event.remote}` : `来自 ${event.remote}`}
+                      {event.path ? `${displayPath(event.path, devices)}，来自 ${event.remote}` : `来自 ${event.remote}`}
                     </ItemDescription>
                   </ItemContent>
                   <ItemActions className="self-start text-xs text-muted-foreground tabular-nums">

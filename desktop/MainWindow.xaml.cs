@@ -80,9 +80,11 @@ public partial class MainWindow
 
     private void Show(Status latest)
     {
+        // 定时更新时不覆盖正在填写的名称。
+        if (DeviceBox.Text == status.DisplayName) DeviceBox.Text = latest.DisplayName;
         status = latest;
         PasswordInput.PlaceholderText = status.Configured ? "已保存，留空不修改" : "";
-        DeviceBox.Text = status.Device;
+        DeviceId.Text = $"显示在服务器的网页中，不影响同步。留空时使用设备 ID：{status.Device}";
         FolderBox.Text = status.SyncDir;
         ScheduleSwitch.IsChecked = status.Scheduled;
         ShowState();
@@ -167,6 +169,16 @@ public partial class MainWindow
         await RefreshAsync(true);
         if (isFirst) await SyncAsync();
         else ShowNotice(InfoBarSeverity.Success, "设置已保存", "");
+    });
+
+    private async void OnRename(object sender, RoutedEventArgs e) => await RunAsync(async () =>
+    {
+        var name = DeviceBox.Text.Trim();
+        await Engine.RenameAsync(name == status.Device ? "" : name);
+        var latest = await Engine.StatusAsync();
+        DeviceBox.Text = latest.DisplayName;
+        Show(latest);
+        ShowNotice(InfoBarSeverity.Success, "本机名称已保存", "");
     });
 
     // 读屏软件拨动开关时没有 Click 事件，所以监听状态变化，并忽略由程序自己更新的情况。
@@ -256,6 +268,7 @@ public partial class MainWindow
         var isUsable = !isBusy && status.Problem == "";
         SaveButton.IsEnabled = isUsable;
         SyncButton.IsEnabled = isUsable && status.Configured;
+        RenameButton.IsEnabled = isUsable && status.Configured;
         // 小狼毫不可用时仍允许关闭计划任务。
         ScheduleSwitch.IsEnabled = !isBusy && (status.Configured && status.Problem == "" || status.Scheduled);
     }

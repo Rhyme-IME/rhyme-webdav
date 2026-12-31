@@ -171,9 +171,7 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, name string) {
 	}
 	created := err != nil
 
-	temp := path.Join(tempDir, rand.Text())
-	defer h.root.Remove(temp)
-	if err := h.write(temp, http.MaxBytesReader(w, r.Body, maxBody)); err != nil {
+	if err := h.replace(target, http.MaxBytesReader(w, r.Body, maxBody)); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
 			http.Error(w, "文件过大", http.StatusRequestEntityTooLarge)
@@ -183,16 +181,21 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, name string) {
 		http.Error(w, "写入失败", http.StatusInternalServerError)
 		return
 	}
-	if err := h.root.Rename(temp, target); err != nil {
-		slog.Error("替换失败", "path", name, "error", err)
-		http.Error(w, "写入失败", http.StatusInternalServerError)
-		return
-	}
 	if created {
 		w.WriteHeader(http.StatusCreated)
 	} else {
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// replace 先写临时文件再改名，中断时保留旧文件。
+func (h *Handler) replace(target string, body io.Reader) error {
+	temp := path.Join(tempDir, rand.Text())
+	defer h.root.Remove(temp)
+	if err := h.write(temp, body); err != nil {
+		return err
+	}
+	return h.root.Rename(temp, target)
 }
 
 func (h *Handler) write(name string, body io.Reader) error {

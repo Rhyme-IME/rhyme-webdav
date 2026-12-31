@@ -12,7 +12,10 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -25,6 +28,7 @@ const usage = `用法：rime-sync <命令>
 
   status        输出当前设置和上次同步的结果
   configure     从标准输入读取 JSON 设置，测试连接后保存
+  rename        从标准输入读取 JSON，修改本机名称
   sync          立即同步
   schedule on   创建每小时同步一次的计划任务
   schedule off  删除计划任务
@@ -55,6 +59,8 @@ func run(arguments []string) error {
 		return emit(readStatus(home))
 	case command == "configure":
 		return configure(home, os.Stdin)
+	case command == "rename":
+		return rename(home, os.Stdin)
 	case command == "sync":
 		return recorded(home)
 	case command == "schedule" && len(arguments) == 2 && arguments[1] == "on":
@@ -74,7 +80,9 @@ func stage(name string) { emit(map[string]string{"stage": name}) }
 
 // status 是桌面程序显示的全部内容。
 type status struct {
-	Device    string `json:"device"`
+	Device string `json:"device"`
+	// Name 是上次从服务器读到的显示名称，没有设置时为空。
+	Name      string `json:"name"`
 	UserDir   string `json:"userDir"`
 	SyncDir   string `json:"syncDir"`
 	Problem   string `json:"problem"`
@@ -119,6 +127,9 @@ func readStatus(home string) status {
 		value.Configured = true
 		value.Server, value.Username, value.Directory = config.Server, config.Username, config.Directory
 	}
+	if data, err := os.ReadFile(namePath(home)); err == nil {
+		value.Name = string(data)
+	}
 	if data, err := os.ReadFile(outcomePath(home)); err == nil {
 		var last outcome
 		if json.Unmarshal(data, &last) == nil {
@@ -129,6 +140,8 @@ func readStatus(home string) status {
 }
 
 func outcomePath(home string) string { return filepath.Join(home, "last.json") }
+
+func namePath(home string) string { return filepath.Join(home, "name.txt") }
 
 func logPath(home string) string { return filepath.Join(home, "sync.log") }
 
@@ -199,6 +212,10 @@ func synchronize(home string) (outcome, error) {
 	if result.Downloaded, err = sync.Pull(ctx); err != nil {
 		return result, fmt.Errorf("下载词库：%w", err)
 	}
+	// 名称只用于显示，读取失败不影响同步。
+	if err := refreshName(ctx, home, sync); err != nil {
+		slog.Warn("没有更新本机名称", "错误", err)
+	}
 	if err := weasel.sync(5 * time.Minute); err != nil {
 		return result, fmt.Errorf("合并词库：%w", err)
 	}
@@ -259,7 +276,51 @@ func configure(home string, input io.Reader) error {
 	if _, err := sync.Client.List(ctx, nil); err != nil {
 		return err
 	}
-	return next.save(home)
+	if err := next.save(home); err != nil {
+		return err
+	}
+	if err := refreshName(ctx, home, sync); err != nil {
+		slog.Warn("没有更新本机名称", "错误", err)
+	}
+	return nil
+}
+
+// refreshName 保存服务器上的本机名称，显示状态时不需要联网。
+func refreshName(ctx context.Context, home string, sync *mirror.Mirror) error {
+	name, err := sync.Name(ctx)
+	if err != nil {
+		return err
+	}
+	return mirror.WriteFile(namePath(home), []byte(name), 0o600)
+}
+
+func rename(home string, input io.Reader) error {
+	var form struct{ Name string }
+	if err := json.NewDecoder(input).Decode(&form); err != nil {
+		return fmt.Errorf("名称无效：%w", err)
+	}
+	name := strings.TrimSpace(form.Name)
+	if utf8.RuneCountInString(name) > 40 || strings.ContainsFunc(name, unicode.IsControl) {
+		return errors.New("名称不能超过 40 个字符，也不能换行")
+	}
+	config, err := loadConfig(home)
+	if err != nil {
+		return err
+	}
+	weasel, err := findWeasel()
+	if err != nil {
+		return err
+	}
+	sync, err := newMirror(home, config, weasel)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := sync.SetName(ctx, name); err != nil {
+		return err
+	}
+	return mirror.WriteFile(namePath(home), []byte(name), 0o600)
 }
 
 func uninstall(home string) error {
@@ -269,7 +330,7 @@ func uninstall(home string) error {
 	if err := removeAutostart(); err != nil {
 		return fmt.Errorf("删除开机自启：%w", err)
 	}
-	for _, name := range []string{"config.json", "state.json", "last.json", "sync.log", "sync.log.old"} {
+	for _, name := range []string{"config.json", "state.json", "last.json", "name.txt", "sync.log", "sync.log.old"} {
 		if err := os.Remove(filepath.Join(home, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}

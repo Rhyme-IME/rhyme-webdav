@@ -108,6 +108,19 @@ try {
   foreach ($i in 1..30) { Start-Sleep 2; if ((Select-String $log -SimpleMatch -Pattern '同步完成' -Encoding utf8).Count -gt $before) { break } }
   if ((Select-String $log -SimpleMatch -Pattern '同步完成' -Encoding utf8).Count -le $before) { Get-Content $log; throw '计划任务没有完成同步' }
 
+  # 修改本机名称后，服务器上的设备目录中应有同样的名称。
+  (Find 'DeviceCard').GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+  Start-Sleep 1
+  Fill 'DeviceBox' '书房电脑'
+  Press 'RenameButton'
+  $nameFile = "$work\data\files\Rime\sync\$id\device-name.txt"
+  foreach ($i in 1..40) { if (Test-Path $nameFile) { break }; Start-Sleep -Milliseconds 250 }
+  if (-not (Test-Path $nameFile) -or (Get-Content -Raw -Encoding utf8 $nameFile) -ne '书房电脑') { Capture 'unexpected'; throw '本机名称没有保存到服务器' }
+  (Find 'RenameButton').SetFocus()
+  Capture '6-本机名称'
+  # 模拟在网页中修改，之后的同步应更新到本机。
+  [IO.File]::WriteAllText($nameFile, 'web-name')
+
   # 关闭窗口后留在通知区域，再次双击程序时重新显示。
   function IsShown { $app.Refresh(); $app.MainWindowHandle -ne 0 }
   function Wait-Shown($expected, $message) {
@@ -215,6 +228,7 @@ try {
   "30 万条词库完整同步用时 $([int]$elapsed.TotalSeconds) 秒"
   if (-not (Select-String -Quiet -Encoding utf8 $uploaded -SimpleMatch -Pattern '词300000')) { Get-Content $log; throw '中断后没有补全合并' }
 
+  if ((& $engine status | ConvertFrom-Json).name -ne 'web-name') { throw '同步后没有更新本机名称' }
   & $engine uninstall
   if ($LASTEXITCODE) { throw '卸载失败' }
   if (Get-Autostart) { throw '卸载后仍有启动项' }

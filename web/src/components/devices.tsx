@@ -1,6 +1,7 @@
 import { IconAlertTriangle, IconBook2, IconDevices } from "@tabler/icons-react"
 
 import { Dictionary } from "@/components/dictionary"
+import { RenameDevice } from "@/components/rename-device"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
@@ -10,7 +11,7 @@ import { formatSize, formatTime, type Status } from "@/lib/api"
 /** 客户端应填写的服务器地址，即去掉网页界面自身路径后的地址。 */
 const server = new URL("..", location.href).href.replace(/\/$/, "")
 
-export function Devices({ status }: { status: Status }) {
+export function Devices({ status, onChange }: { status: Status; onChange: () => Promise<void> }) {
   const { devices, username } = status
   const directories = [...new Set(devices.map((device) => device.directory))]
 
@@ -49,7 +50,11 @@ export function Devices({ status }: { status: Status }) {
             {devices.map((device) => (
               <Item key={`${device.directory}/${device.name}`} variant="outline" role="listitem">
                 <ItemContent className="min-w-0">
-                  <ItemTitle>{device.name}</ItemTitle>
+                  <div className="flex items-center gap-1">
+                    <ItemTitle className="break-all">{device.alias || device.name}</ItemTitle>
+                    <RenameDevice device={device} onChange={onChange} />
+                  </div>
+                  {device.alias && <ItemDescription className="break-all">设备 ID：{device.name}</ItemDescription>}
                   <ItemDescription>同步目录：{device.directory || "根目录"}</ItemDescription>
                   {device.snapshots.map((snapshot) => (
                     <Item key={snapshot.name} size="xs" variant="muted" className="mt-2">

@@ -15,7 +15,7 @@ export function Dictionary({ device, name }: Props) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`查看 ${device.name} 的词库 ${name}`}>
+        <Button variant="outline" size="sm" aria-label={`查看 ${device.alias || device.name} 的词库 ${name}`}>
           <IconSearch data-icon="inline-start" />
           查看
         </Button>
@@ -23,7 +23,7 @@ export function Dictionary({ device, name }: Props) {
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{name}</DialogTitle>
-          <DialogDescription>来自 {device.name}，按使用次数排序，不含已删除的词</DialogDescription>
+          <DialogDescription>来自 {device.alias || device.name}，按使用次数排序，不含已删除的词</DialogDescription>
         </DialogHeader>
         <Entries device={device} name={name} />
       </DialogContent>

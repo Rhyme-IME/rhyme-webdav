@@ -158,3 +158,18 @@ func Test解析其他服务器的响应(t *testing.T) {
 		t.Fatal("网页被当成了空目录")
 	}
 }
+
+func Test设备名称(t *testing.T) {
+	pc := device(t, start(t), "windows")
+	ctx := context.Background()
+	if name, err := pc.Name(ctx); err != nil || name != "" {
+		t.Fatal("没有设置时", name, err)
+	}
+	if err := pc.SetName(ctx, "书房电脑"); err != nil {
+		t.Fatal(err)
+	}
+	if name, err := pc.Name(ctx); err != nil || name != "书房电脑" {
+		t.Fatal(name, err)
+	}
+	expect(t, "名称不是词库，不应下载", 0, pc.Pull)
+}

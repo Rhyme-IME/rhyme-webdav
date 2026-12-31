@@ -25,6 +25,9 @@ public sealed class Outcome
 public sealed class Status
 {
     public string Device { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>没有设置名称时显示设备 ID。</summary>
+    public string DisplayName => Name == "" ? Device : Name;
     public string UserDir { get; set; } = "";
     public string SyncDir { get; set; } = "";
     public string Problem { get; set; } = "";
@@ -71,6 +74,8 @@ public static class Engine
 
     public static Task ConfigureAsync(string server, string username, string password, string directory) =>
         RunAsync("configure", new JavaScriptSerializer().Serialize(new { server, username, password, directory }));
+
+    public static Task RenameAsync(string name) => RunAsync("rename", new JavaScriptSerializer().Serialize(new { name }));
 
     public static Task ScheduleAsync(bool enabled) => RunAsync(enabled ? "schedule on" : "schedule off");
 

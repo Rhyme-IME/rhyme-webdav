@@ -1,5 +1,12 @@
 export type Snapshot = { name: string; size: number; modified: string }
-export type Device = { name: string; directory: string; snapshots: Snapshot[] }
+export type Device = {
+  /** 设备 ID，也是目录名。 */
+  name: string
+  /** 用户设置的名称，没有设置时为空。 */
+  alias: string
+  directory: string
+  snapshots: Snapshot[]
+}
 export type Activity = {
   time: string
   kind: "upload" | "download" | "denied" | "failed"
@@ -41,6 +48,13 @@ export async function fetchEntries(form: Record<string, string>): Promise<EntryP
   return (await request("entries?" + new URLSearchParams(form))).json()
 }
 
+export async function rename(device: Device, alias: string) {
+  await request("rename", {
+    method: "POST",
+    body: JSON.stringify({ directory: device.directory, device: device.name, alias }),
+  })
+}
+
 export async function login(username: string, password: string) {
   await request("login", {
     method: "POST",
@@ -50,6 +64,16 @@ export async function login(username: string, password: string) {
 
 export async function logout() {
   await request("logout", { method: "POST" })
+}
+
+/** 把路径中的设备 ID 换成设备名称。 */
+export function displayPath(path: string, devices: Device[]) {
+  for (const { directory, name, alias } of devices) {
+    const parent = directory && directory + "/"
+    const folder = `${parent}${name}/`
+    if (alias && path.startsWith(folder)) return `${parent}${alias}/${path.slice(folder.length)}`
+  }
+  return path
 }
 
 const time = new Intl.DateTimeFormat("zh-CN", {

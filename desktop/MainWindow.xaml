@@ -18,7 +18,8 @@
             </ui:TitleBar.Icon>
         </ui:TitleBar>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <!-- 获得焦点时默认会在四周画虚线。 -->
+        <ScrollViewer Grid.Row="1" FocusVisualStyle="{x:Null}" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="24,12,24,24">
                 <ui:InfoBar x:Name="Notice" Margin="0,0,0,12" IsClosable="True" />
 
@@ -94,13 +95,23 @@
                     </StackPanel>
                 </ui:Card>
 
-                <ui:CardExpander Icon="{ui:SymbolIcon Info24}">
+                <ui:CardExpander x:Name="DeviceCard" Icon="{ui:SymbolIcon Info24}">
                     <ui:CardExpander.Header>
                         <TextBlock FontWeight="SemiBold" Text="本机信息" />
                     </ui:CardExpander.Header>
                     <StackPanel>
                         <Label Content="本机名称" Target="{Binding ElementName=DeviceBox}" />
-                        <ui:TextBox x:Name="DeviceBox" Margin="0,4,0,12" ClearButtonEnabled="False" IsReadOnly="True" />
+                        <Grid Margin="0,4,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ui:TextBox x:Name="DeviceBox" MaxLength="40" />
+                            <ui:Button x:Name="RenameButton" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Stretch"
+                                       Content="保存名称" IsEnabled="False" Click="OnRename" />
+                        </Grid>
+                        <TextBlock x:Name="DeviceId" Margin="0,0,0,12" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <Label Content="同步文件夹" Target="{Binding ElementName=FolderBox}" />
                         <ui:TextBox x:Name="FolderBox" Margin="0,4,0,12" ClearButtonEnabled="False" IsReadOnly="True" />
                         <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">

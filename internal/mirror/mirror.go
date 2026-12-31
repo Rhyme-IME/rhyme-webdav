@@ -15,7 +15,11 @@ import (
 	"strings"
 )
 
-const snapshotSuffix = ".userdb.txt"
+const (
+	snapshotSuffix = ".userdb.txt"
+	// nameFile 保存设备的显示名称，与服务端的 DeviceNameFile 一致。
+	nameFile = "device-name.txt"
+)
 
 // Mirror 搬运词库快照。目录结构是 <同步目录>/<installation_id>/<词典名>.userdb.txt。
 //
@@ -128,10 +132,8 @@ func (m *Mirror) Push(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	own := m.remotePath(m.Device)
-	for depth := range own {
-		if err := m.Client.MakeDirectory(ctx, own[:depth+1]); err != nil {
-			return 0, err
-		}
+	if err := m.makeOwnDirectory(ctx); err != nil {
+		return 0, err
 	}
 	remote, err := m.Client.List(ctx, own)
 	if err != nil {
@@ -169,6 +171,36 @@ func (m *Mirror) Push(ctx context.Context) (int, error) {
 		}
 	}
 	return len(uploaded), m.save(state)
+}
+
+func (m *Mirror) makeOwnDirectory(ctx context.Context) error {
+	own := m.remotePath(m.Device)
+	for depth := range own {
+		if err := m.Client.MakeDirectory(ctx, own[:depth+1]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Name 返回本机的显示名称，没有设置时为空。名称也可以在服务端的网页中修改。
+func (m *Mirror) Name(ctx context.Context) (string, error) {
+	data, err := m.Client.Download(ctx, m.remotePath(m.Device, nameFile))
+	if errors.Is(err, ErrNotFound) {
+		return "", nil
+	}
+	return strings.TrimSpace(string(data)), err
+}
+
+// SetName 修改本机的显示名称，不影响目录名。
+func (m *Mirror) SetName(ctx context.Context, name string) error {
+	if !IsSafeName(m.Device) {
+		return fmt.Errorf("installation_id 不能用作目录名：%s", m.Device)
+	}
+	if err := m.makeOwnDirectory(ctx); err != nil {
+		return err
+	}
+	return m.Client.Upload(ctx, m.remotePath(m.Device, nameFile), []byte(name))
 }
 
 // snapshots 返回本机设备目录中的词库快照文件名。

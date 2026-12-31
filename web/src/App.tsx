@@ -78,8 +78,8 @@ export default function App() {
           )}
           {status ? (
             <>
-              <Devices status={status} />
-              <Activities events={status.events} />
+              <Devices status={status} onChange={refresh} />
+              <Activities events={status.events} devices={status.devices} />
             </>
           ) : (
             !error && <Skeleton className="h-48 w-full" />

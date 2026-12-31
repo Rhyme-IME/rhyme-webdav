@@ -24,7 +24,7 @@ const (
 	maxEvents      = 30
 )
 
-// ui 是只读的网页界面。登录凭据只用于这些接口，不能用来访问 WebDAV。
+// ui 是网页界面，除设备名称外只读。登录凭据只用于这些接口，不能用来访问 WebDAV。
 type ui struct {
 	server *Handler
 	http   http.Handler
@@ -43,7 +43,10 @@ type event struct {
 }
 
 type device struct {
+	// Name 是 installation_id，也是目录名。
 	Name string `json:"name"`
+	// Alias 是用户设置的名称，没有设置时为空。
+	Alias string `json:"alias"`
 	// Directory 是客户端设置中的“同步目录”。
 	Directory string     `json:"directory"`
 	Snapshots []snapshot `json:"snapshots"`
@@ -60,6 +63,7 @@ func newUI(server *Handler, files fs.FS) *ui {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+uiPath+"api/login", u.login)
 	mux.HandleFunc("POST "+uiPath+"api/logout", u.logout)
+	mux.HandleFunc("POST "+uiPath+"api/rename", u.rename)
 	mux.HandleFunc("GET "+uiPath+"api/status", u.status)
 	mux.HandleFunc("GET "+uiPath+"api/entries", u.entries)
 	mux.Handle("GET "+uiPath, http.StripPrefix(uiPath, static(files)))
@@ -190,6 +194,7 @@ func (u *ui) devices() ([]device, error) {
 		index := slices.IndexFunc(devices, func(d device) bool { return d.Name == found.Name && d.Directory == found.Directory })
 		if index < 0 {
 			index = len(devices)
+			found.Alias = readAlias(files, folder)
 			devices = append(devices, found)
 		}
 		devices[index].Snapshots = append(devices[index].Snapshots, snapshot{
@@ -203,6 +208,8 @@ func (u *ui) devices() ([]device, error) {
 // record 记录对用户有意义的 WebDAV 请求。
 func (u *ui) record(r *http.Request, status int) {
 	switch {
+	case path.Base(r.URL.Path) == DeviceNameFile && status < http.StatusBadRequest:
+		// 电脑端每次同步都会读取设备名称，记录下来会淹没词库的活动。
 	case status == http.StatusUnauthorized:
 		// 不少客户端先发一次不带账号的请求，收到 401 后才登录，这不是错误。
 		if r.Header.Get("Authorization") != "" {
