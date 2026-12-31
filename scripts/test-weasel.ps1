@@ -62,6 +62,19 @@ try {
     $process
   }
 
+  # 小狼毫自己的日志，用来区分安装时已有的错误和同步引起的错误。
+  function Show-WeaselErrors($label) {
+    "== 小狼毫日志（$label）"
+    Get-ChildItem "$env:TEMP\rime.weasel" -File -ErrorAction Ignore | Sort-Object LastWriteTime | ForEach-Object {
+      "-- $($_.Name)"
+      # 日志文件仍被小狼毫打开，需要允许共享写入。
+      $reader = [IO.StreamReader]::new([IO.File]::Open($_.FullName, 'Open', 'Read', 'ReadWrite,Delete'))
+      $reader.ReadToEnd() -split "`n" | Where-Object { $_ -match '^[EW]\d|tasks ran|sync|userdb' } | Select-Object -Last 40
+      $reader.Dispose()
+    }
+  }
+
+  Show-WeaselErrors '同步前'
   $app = Open-App
   WaitTitle '未设置服务器'
   Capture '1-首次打开'
@@ -75,6 +88,7 @@ try {
   Press 'SaveButton'
   WaitTitle '同步完成'
   Capture '3-同步完成'
+  Show-WeaselErrors '首次同步后'
 
   $uploaded = "$work\data\files\Rime\sync\$id\luna_pinyin.userdb.txt"
   if (-not (Select-String -Quiet -Encoding utf8 $uploaded -Pattern '测试词条')) { throw '合并后的词库没有上传' }

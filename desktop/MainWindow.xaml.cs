@@ -5,7 +5,6 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
-using Wpf.Ui.Appearance;
 using Wpf.Ui.Controls;
 
 namespace RimeSync;
@@ -19,7 +18,6 @@ public partial class MainWindow
     public MainWindow()
     {
         InitializeComponent();
-        SystemThemeWatcher.Watch(this);
         Loaded += async (_, _) =>
         {
             await RunAsync(() => RefreshAsync(true));
@@ -95,13 +93,13 @@ public partial class MainWindow
         switch (last.Result)
         {
             case "done":
-                SetState(SymbolRegular.CheckmarkCircle24, "同步完成", $"{time}，下载 {last.Downloaded} 个词库，上传 {last.Uploaded} 个词库");
+                SetState(SymbolRegular.CheckmarkCircle24, "同步完成", $"{time}\n下载 {last.Downloaded} 个词库，上传 {last.Uploaded} 个词库");
                 break;
             case "interrupted":
-                SetState(SymbolRegular.PauseCircle24, "同步已中断", $"{time}，检测到打字，下次同步会重新合并");
+                SetState(SymbolRegular.PauseCircle24, "同步已中断", $"{time}\n检测到打字，下次同步会重新合并");
                 break;
             default:
-                SetState(SymbolRegular.ErrorCircle24, "同步失败", $"{time}，{last.Message}");
+                SetState(SymbolRegular.ErrorCircle24, "同步失败", $"{time}\n{last.Message}");
                 break;
         }
     }
