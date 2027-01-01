@@ -88,11 +88,11 @@ jobs:
       - name: 检查容器能启动
         run: |
           set -euo pipefail
-          docker buildx build --load -t rime-webdav:smoke .
+          docker buildx build --load -t rhyme-webdav:smoke .
           mkdir data && sudo chown 99:100 data
           password=$(openssl rand -hex 16)
           docker run -d --name smoke -p 127.0.0.1:5005:8080 --read-only --cap-drop=ALL \
-            --security-opt=no-new-privileges -v "$PWD/data:/data" -e DAV_PASSWORD="$password" rime-webdav:smoke
+            --security-opt=no-new-privileges -v "$PWD/data:/data" -e DAV_PASSWORD="$password" rhyme-webdav:smoke
           trap 'docker logs smoke' EXIT
           curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:5005/.healthz
           docker exec smoke /server healthcheck

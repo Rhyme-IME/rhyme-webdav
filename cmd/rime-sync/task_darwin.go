@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/Sor85/rime-webdav/internal/mirror"
+	"github.com/Rhyme-IME/rhyme-webdav/internal/mirror"
 )
 
 const taskName = "dev.sor85.rime-sync"

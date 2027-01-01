@@ -13,8 +13,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Sor85/rime-webdav/internal/mirror"
-	"github.com/Sor85/rime-webdav/settings"
+	"github.com/Rhyme-IME/rhyme-webdav/internal/mirror"
+	"github.com/Rhyme-IME/rhyme-webdav/settings"
 )
 
 func settingsPath(home string) string { return filepath.Join(home, "settings.json") }

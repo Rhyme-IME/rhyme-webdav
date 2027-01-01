@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/Sor85/rime-webdav/weasel"
+	"github.com/Rhyme-IME/rhyme-webdav/weasel"
 	"go.yaml.in/yaml/v3"
 	"golang.org/x/sys/windows/registry"
 )

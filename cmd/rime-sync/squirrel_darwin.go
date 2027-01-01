@@ -15,7 +15,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/Sor85/rime-webdav/internal/rime"
+	"github.com/Rhyme-IME/rhyme-webdav/internal/rime"
 )
 
 const (

@@ -26,7 +26,7 @@ const (
 
 // Clipboard 通过同步目录中的一个文件与其他设备共用剪贴板，只保留最新一条文字。
 //
-// 两边都有新内容时以本机为准，不覆盖用户刚复制的文字。规则与 rime-ios 的 ClipboardSync 一致。
+// 两边都有新内容时以本机为准，不覆盖用户刚复制的文字。规则与 rhyme-ios 的 ClipboardSync 一致。
 type Clipboard struct {
 	Client *Client
 	// Remote 是同步目录在 WebDAV 上的路径。

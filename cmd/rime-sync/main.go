@@ -19,9 +19,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/Sor85/rime-webdav/internal/mirror"
-	"github.com/Sor85/rime-webdav/internal/rime"
-	"github.com/Sor85/rime-webdav/logs"
+	"github.com/Rhyme-IME/rhyme-webdav/internal/mirror"
+	"github.com/Rhyme-IME/rhyme-webdav/internal/rime"
+	"github.com/Rhyme-IME/rhyme-webdav/logs"
 )
 
 const usage = `用法：rime-sync <命令>

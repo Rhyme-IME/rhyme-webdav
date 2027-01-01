@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/Sor85/rime-webdav/internal/mirror"
+	"github.com/Rhyme-IME/rhyme-webdav/internal/mirror"
 )
 
 const taskName = "Rime WebDAV 同步"

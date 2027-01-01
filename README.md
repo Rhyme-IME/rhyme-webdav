@@ -1,4 +1,4 @@
-# rime-webdav
+# 韵 WebDAV
 
 在手机与电脑之间同步 Rime 个人词库和万象拼音的设置。包含三部分：
 
@@ -8,7 +8,7 @@
 
 各设备还可以共用剪贴板中最新复制的一条文字，默认关闭。
 
-手机端使用 [rime-ios](https://github.com/Sor85/rime-ios)，它自带 WebDAV 同步。
+手机端使用 [rhyme-ios](https://github.com/Rhyme-IME/rhyme-ios)，它自带 WebDAV 同步。
 
 ## 同步方式
 
@@ -16,7 +16,7 @@
 
 词库同步的内容是 `*.userdb.txt` 快照，包括自造词和词频。`*.custom.yaml` 不整份同步，只同步下面列出的万象设置。语法模型不同步，需要在各设备上分别安装。
 
-电脑上使用原版小狼毫或鼠须管即可，但各设备的方案和词典名必须相同。rime-ios 内置万象拼音标准版（Base）v18.4.3，词典名为 `wanxiang`，电脑上也需要使用标准版。增强版（Pro）和朙月拼音等其他方案的词库不能与它互通。
+电脑上使用原版小狼毫或鼠须管即可，但各设备的方案和词典名必须相同。rhyme-ios 内置万象拼音标准版（Base）v18.4.3，词典名为 `wanxiang`，电脑上也需要使用标准版。增强版（Pro）和朙月拼音等其他方案的词库不能与它互通。
 
 ### 万象设置
 
@@ -45,17 +45,17 @@
    chown 99:100 /mnt/user/System/appdata/rime-webdav
    ```
 
-2. 把 [`unraid/rime-webdav.xml`](unraid/rime-webdav.xml) 放到 `/boot/config/plugins/dockerMan/templates-user/my-rime-webdav.xml`。
-3. 在“Docker → 添加容器”中选择 `rime-webdav` 模板，填写至少 8 个字符的密码后应用。
+2. 把 [`unraid/rhyme-webdav.xml`](unraid/rhyme-webdav.xml) 放到 `/boot/config/plugins/dockerMan/templates-user/my-rhyme-webdav.xml`。
+3. 在“Docker → 添加容器”中选择 `rhyme-webdav` 模板，填写至少 8 个字符的密码后应用。
 
 ### 其他 Docker 环境
 
 ```bash
-docker run -d --name rime-webdav --restart unless-stopped \
+docker run -d --name rhyme-webdav --restart unless-stopped \
   --read-only --cap-drop ALL --security-opt no-new-privileges \
   -p 5005:8080 -v /path/to/data:/data \
   -e DAV_USERNAME=rime -e DAV_PASSWORD='至少 8 个字符的密码' \
-  ghcr.io/sor85/rime-webdav:latest
+  ghcr.io/rhyme-ime/rhyme-webdav:latest
 ```
 
 数据目录需要允许 UID 99、GID 100 写入，也可以用 `--user` 换成其他用户。

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Sor85/rime-webdav/internal/server"
+	"github.com/Rhyme-IME/rhyme-webdav/internal/server"
 )
 
 // computer 是一台正在同步剪贴板的电脑。

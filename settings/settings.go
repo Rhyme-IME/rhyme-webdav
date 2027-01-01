@@ -1,6 +1,6 @@
 // Package settings 在多台设备之间双向同步万象的输入习惯，例如模糊音和上下文调频。
 //
-// 每台设备只写自己目录中的一份设置，逐项带有修改时间，合并时取最新的一项。规则与 rime-ios 的 SettingsSync 一致。
+// 每台设备只写自己目录中的一份设置，逐项带有修改时间，合并时取最新的一项。规则与 rhyme-ios 的 SettingsSync 一致。
 package settings
 
 import (

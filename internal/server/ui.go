@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Sor85/rime-webdav/settings"
+	"github.com/Rhyme-IME/rhyme-webdav/settings"
 )
 
 const (

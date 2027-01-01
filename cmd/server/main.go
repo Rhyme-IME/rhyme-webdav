@@ -13,8 +13,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Sor85/rime-webdav/internal/server"
-	"github.com/Sor85/rime-webdav/web"
+	"github.com/Rhyme-IME/rhyme-webdav/internal/server"
+	"github.com/Rhyme-IME/rhyme-webdav/web"
 )
 
 const minPasswordLength = 8

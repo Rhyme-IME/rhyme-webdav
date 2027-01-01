@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/Sor85/rime-webdav/internal/mirror"
+	"github.com/Rhyme-IME/rhyme-webdav/internal/mirror"
 )
 
 type config struct {

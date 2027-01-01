@@ -1,4 +1,4 @@
-module github.com/Sor85/rime-webdav
+module github.com/Rhyme-IME/rhyme-webdav
 
 go 1.27.5
 

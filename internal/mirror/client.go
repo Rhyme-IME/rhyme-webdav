@@ -1,4 +1,4 @@
-// Package mirror 在本地 Rime 同步目录和 WebDAV 之间搬运词库快照，规则与 rime-ios 的 RimeSync 一致。
+// Package mirror 在本地 Rime 同步目录和 WebDAV 之间搬运词库快照，规则与 rhyme-ios 的 RimeSync 一致。
 package mirror
 
 import (

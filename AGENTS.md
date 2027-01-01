@@ -1,18 +1,18 @@
-# rime-webdav
+# 韵 WebDAV（rhyme-webdav）
 
-Rime 个人词库和万象设置同步：WebDAV 服务端，以及 Windows 小狼毫、macOS 鼠须管的同步程序。手机端在 rime-ios 仓库。
+Rime 个人词库和万象设置同步：WebDAV 服务端，以及 Windows 小狼毫、macOS 鼠须管的同步程序。手机端在 rhyme-ios 仓库，新的输入法在 rhyme-mac 和 rhyme-windows。
 
 ## 目录
 
 - `cmd/server`、`internal/server`：服务端。
 - `web`：服务端的网页界面（React + shadcn/ui），构建结果由 `web/embed.go` 嵌入服务端。
 - `cmd/rime-sync`：Windows 和 macOS 共用的同步引擎，命令行程序，逐行输出 JSON。计划任务和 launchd 直接运行它。平台相关的部分在 `*_windows.go` 和 `*_darwin.go`，输入法的操作统一在 `frontend` 接口后面。
-- `desktop`：Windows 桌面程序（WPF），内嵌同步引擎，只负责界面。图标由 `Assets/icon.py` 生成。
+- `desktop`：Windows 桌面程序（WPF），内嵌同步引擎，只负责界面。图标取自 `Rhyme-IME/.github` 的 `logo` 目录，网页和 macOS 程序用的是同一个。
 - `mac`：macOS 菜单栏程序（SwiftUI），内嵌同步引擎，只负责界面和剪贴板。由 `scripts/build-mac.sh` 构建，不需要 Xcode。
-- `settings`：万象设置的读写和合并规则，rime-windows 也引用它。设置项的名称和取值与 rime-ios 的 `Shared/WanxiangOptions.swift` 一致，合并规则与 `SettingsSync.swift` 一致，修改时两边都要检查。
-- `logs`：读取和清空引擎的日志，供桌面程序显示，rime-windows 也引用它。
-- `weasel`：与小狼毫服务的管道通信，rime-windows 也引用它。
-- `internal/mirror`：WebDAV 客户端、快照搬运和剪贴板同步。规则与 rime-ios 的 `Packages/RimeSync` 一致，修改时两边都要检查。
+- `settings`：万象设置的读写和合并规则，rhyme-windows 也引用它。设置项的名称和取值与 rhyme-ios 的 `Shared/WanxiangOptions.swift` 一致，合并规则与 `SettingsSync.swift` 一致，修改时两边都要检查。
+- `logs`：读取和清空引擎的日志，供桌面程序显示，rhyme-windows 也引用它。
+- `weasel`：与小狼毫服务的管道通信，rhyme-windows 也引用它。
+- `internal/mirror`：WebDAV 客户端、快照搬运和剪贴板同步。规则与 rhyme-ios 的 `Packages/RimeSync` 一致，修改时两边都要检查。
 - `unraid`：Unraid 容器模板。
 
 ## 验证
@@ -43,3 +43,4 @@ Rime 个人词库和万象设置同步：WebDAV 服务端，以及 Windows 小�
 - 网页界面除设备名称外只读，路径在 `/.ui/` 下，以点开头所以不会与用户文件冲突。登录后的 Cookie 只能访问网页接口，不能访问 WebDAV。
 - 网页中的地址都用相对路径，放在反向代理的子路径下也要能用。
 - `web/dist/.gitkeep` 必须保留，否则没有构建网页时 Go 代码无法编译。它由 `web/public/.gitkeep` 在构建时复制过去。
+- 仓库和镜像已改名为 `rhyme-webdav`。程序名 `RimeSync`、引擎 `rime-sync`、数据目录、钥匙串条目和计划任务仍用原名，修改会丢失用户的设置和密码。

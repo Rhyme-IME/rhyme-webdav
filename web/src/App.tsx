@@ -63,7 +63,7 @@ export default function App() {
         <main className="mx-auto flex max-w-2xl flex-col gap-4 p-4 sm:py-8">
           <header className="flex items-center gap-3">
             <img src="./icon.svg" alt="" className="size-8" />
-            <h1 className="flex-1 text-lg font-medium">Rime 词库同步</h1>
+            <h1 className="flex-1 text-lg font-medium">韵</h1>
             <Button variant="outline" onClick={signOut}>
               <IconLogout data-icon="inline-start" />
               退出登录

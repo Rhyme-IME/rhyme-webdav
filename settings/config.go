@@ -132,7 +132,7 @@ type option struct {
 	valid func(string) bool
 }
 
-// options 的键是各设备共用的名称，rime-ios 的 WanxiangOptions 使用同样的名称和取值。
+// options 的键是各设备共用的名称，rhyme-ios 的 WanxiangOptions 使用同样的名称和取值。
 var options = func() map[string]option {
 	result := map[string]option{
 		"contextual_suggestions": patchFlag("translator/contextual_suggestions"),

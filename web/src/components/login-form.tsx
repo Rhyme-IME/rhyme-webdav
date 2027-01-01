@@ -30,7 +30,7 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
       <Card>
         <CardHeader>
           <CardTitle>
-            <h1>Rime 词库同步</h1>
+            <h1>韵</h1>
           </CardTitle>
           <CardDescription>使用 WebDAV 的用户名和密码登录</CardDescription>
         </CardHeader>

@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Sor85/rime-webdav/internal/server"
+	"github.com/Rhyme-IME/rhyme-webdav/internal/server"
 )
 
 const user, password = "rime", "test-only-password"
