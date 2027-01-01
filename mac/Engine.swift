@@ -32,6 +32,8 @@ struct Status: Decodable, Equatable {
     var configured = false
     var scheduled = false
     var clipboard = false
+    /// 是否同步万象设置。
+    var settings = false
     var last: Outcome?
     var log = ""
     var clipboardLog = ""

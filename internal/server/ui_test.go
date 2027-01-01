@@ -134,10 +134,16 @@ func Test网页内容(t *testing.T) {
 	if _, after := open(t, client, server); len(after.Events) != len(got.Events) || len(after.Devices) != 2 {
 		t.Fatalf("剪贴板不应显示在网页中：%+v", after)
 	}
-	expect(t, 201, "PUT", server.URL+"/Rime/sync/windows/wanxiang-settings.json", "{}")
+	expect(t, 201, "PUT", server.URL+"/Rime/sync/windows/wanxiang-settings.json", `{"version":1,"items":{"emoji":{"value":"true","time":5}}}`)
 	expect(t, 200, "GET", server.URL+"/Rime/sync/windows/wanxiang-settings.json", "")
 	if _, after := open(t, client, server); len(after.Events) != len(got.Events)+1 || after.Events[0].Kind != "upload" || len(after.Devices) != 2 {
 		t.Fatalf("设置只应记录上传：%+v", after)
+	} else if after.Devices[0].Settings != nil || after.Devices[1].Settings == nil || after.Devices[1].Settings.Items["emoji"].Value != "true" {
+		t.Fatalf("没有显示万象设置：%+v", after.Devices)
+	}
+	expect(t, 204, "PUT", server.URL+"/Rime/sync/windows/wanxiang-settings.json", "{")
+	if _, after := open(t, client, server); len(after.Devices) != 2 || after.Devices[1].Settings != nil {
+		t.Fatalf("损坏的设置不应显示：%+v", after.Devices)
 	}
 	for range maxEvents + 5 {
 		expect(t, 204, "PUT", server.URL+"/Rime/sync/windows/note.txt", "2")

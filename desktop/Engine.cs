@@ -39,6 +39,8 @@ public sealed class Status
     public bool Configured { get; set; }
     public bool Scheduled { get; set; }
     public bool Clipboard { get; set; }
+    /// <summary>是否同步万象设置。</summary>
+    public bool Settings { get; set; }
     public Outcome? Last { get; set; }
     public string Log { get; set; } = "";
     public string ClipboardLog { get; set; } = "";
@@ -87,6 +89,8 @@ public static class Engine
         new JavaScriptSerializer().Deserialize<Outcome>(await RunAsync("sync", onStage: onStage));
 
     public static Task SetClipboardAsync(bool enabled) => RunAsync(enabled ? "clipboard on" : "clipboard off");
+
+    public static Task SetSettingsAsync(bool enabled) => RunAsync(enabled ? "settings on" : "settings off");
 
     /// <summary>启动剪贴板同步。剪贴板内容只经过标准输入输出，关闭标准输入后进程退出。</summary>
     public static Process StartClipboard() => Start("clipboard run");

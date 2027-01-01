@@ -19,6 +19,16 @@ import (
 
 func settingsPath(home string) string { return filepath.Join(home, "settings.json") }
 
+// setSettings 保存开关。关闭时保留同步状态，重新打开后仍能判断其间改过哪些设置。
+func setSettings(home string, enabled bool) error {
+	config, err := loadConfig(home)
+	if err != nil {
+		return err
+	}
+	config.Settings = enabled
+	return config.save(home)
+}
+
 // syncSettings 同步万象设置，返回从其他设备更新的项数。没有安装万象标准版时跳过。
 func syncSettings(ctx context.Context, home string, engine frontend, sync *mirror.Mirror) (int, error) {
 	config, err := settings.Load(engine.dataDir())

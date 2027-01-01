@@ -1,7 +1,8 @@
-import { IconAlertTriangle, IconBook2, IconDevices } from "@tabler/icons-react"
+import { IconAdjustmentsHorizontal, IconAlertTriangle, IconBook2, IconDevices } from "@tabler/icons-react"
 
 import { Dictionary } from "@/components/dictionary"
 import { RenameDevice } from "@/components/rename-device"
+import { Settings } from "@/components/settings"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
@@ -21,7 +22,9 @@ export function Devices({ status, onChange }: { status: Status; onChange: () => 
         <CardTitle>
           <h2>设备</h2>
         </CardTitle>
-        <CardDescription>各设备上传的词库。词库没有变化时不重新上传，时间保持不变。</CardDescription>
+        <CardDescription>
+          各设备上传的词库和万象设置。没有变化时不重新上传，时间保持不变。打开“同步万象设置”并同步过的设备才有万象设置。
+        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {directories.length > 1 && (
@@ -73,6 +76,22 @@ export function Devices({ status, onChange }: { status: Status; onChange: () => 
                       </ItemActions>
                     </Item>
                   ))}
+                  {device.settings && (
+                    <Item size="xs" variant="muted" className="mt-2">
+                      <ItemMedia variant="icon">
+                        <IconAdjustmentsHorizontal />
+                      </ItemMedia>
+                      <ItemContent className="min-w-0">
+                        <ItemTitle>万象设置</ItemTitle>
+                        <ItemDescription>
+                          {Object.keys(device.settings.items).length} 项，更新于 {formatTime(device.settings.modified)}
+                        </ItemDescription>
+                      </ItemContent>
+                      <ItemActions>
+                        <Settings device={device} items={device.settings.items} />
+                      </ItemActions>
+                    </Item>
+                  )}
                 </ItemContent>
               </Item>
             ))}

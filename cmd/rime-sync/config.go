@@ -20,6 +20,8 @@ type config struct {
 	Protected []byte `json:"protected,omitempty"`
 	// Clipboard 表示同步剪贴板，默认关闭。
 	Clipboard bool `json:"clipboard"`
+	// Settings 表示同步万象设置，默认关闭。
+	Settings bool `json:"settings"`
 
 	password string
 }

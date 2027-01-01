@@ -6,6 +6,8 @@ export type Device = {
   alias: string
   directory: string
   snapshots: Snapshot[]
+  /** 设备上传的万象设置，没有上传时为 null。 */
+  settings: { modified: string; items: Record<string, { value: string; time: number }> } | null
 }
 export type Activity = {
   time: string

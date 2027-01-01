@@ -33,6 +33,7 @@ const usage = `用法：rime-sync <命令>
   schedule off  删除定时任务
   clipboard on|off  打开或关闭剪贴板同步
   clipboard run     持续同步剪贴板，由桌面程序运行
+  settings on|off   打开或关闭万象设置同步
   uninstall     删除定时任务、开机自启和保存的账号，不影响词库`
 
 func main() {
@@ -71,6 +72,8 @@ func run(arguments []string) error {
 		return setClipboard(home, arguments[1] == "on")
 	case command == "clipboard" && len(arguments) == 2 && arguments[1] == "run":
 		return runClipboard(home, os.Stdin)
+	case command == "settings" && len(arguments) == 2 && (arguments[1] == "on" || arguments[1] == "off"):
+		return setSettings(home, arguments[1] == "on")
 	case command == "uninstall":
 		return uninstall(home)
 	default:
@@ -110,6 +113,7 @@ type status struct {
 	Configured bool     `json:"configured"`
 	Scheduled  bool     `json:"scheduled"`
 	Clipboard  bool     `json:"clipboard"`
+	Settings   bool     `json:"settings"`
 	Last       *outcome `json:"last"`
 	Log        string   `json:"log"`
 	// ClipboardLog 是剪贴板同步记录的位置。
@@ -146,7 +150,7 @@ func readStatus(home string) status {
 		}
 	}
 	if config, err := loadConfig(home); err == nil {
-		value.Configured, value.Clipboard = true, config.Clipboard
+		value.Configured, value.Clipboard, value.Settings = true, config.Clipboard, config.Settings
 		value.Server, value.Username, value.Directory = config.Server, config.Username, config.Directory
 	}
 	if data, err := os.ReadFile(namePath(home)); err == nil {
@@ -249,6 +253,9 @@ func synchronize(home string) (outcome, error) {
 	if result.Uploaded, err = sync.Push(ctx); err != nil {
 		return result, fmt.Errorf("上传词库：%w", err)
 	}
+	if !config.Settings {
+		return result, nil
+	}
 	// 合并词库时输入法会结束所有会话，状态面板中的开关这时才全部写入 user.yaml，所以设置放在最后同步。
 	stage("settings")
 	result.Settings, err = syncSettings(ctx, home, engine, sync)
@@ -292,7 +299,7 @@ func configure(home string, input io.Reader) error {
 	}
 	next := config{Server: form.Server, Username: form.Username, Directory: form.Directory, password: form.Password}
 	previous, err := loadConfig(home)
-	next.Clipboard = previous.Clipboard
+	next.Clipboard, next.Settings = previous.Clipboard, previous.Settings
 	if next.password == "" {
 		if err != nil {
 			return errors.New("需要填写密码")

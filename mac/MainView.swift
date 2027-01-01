@@ -33,6 +33,8 @@ struct MainView: View {
                 toggle("自动同步", "每小时一次，退出程序后仍会运行", isOn: store.status.scheduled) { await store.setSchedule($0) }
                     // 鼠须管不可用时仍允许关闭定时任务。
                     .disabled(store.isBusy || !(store.canSync || store.status.scheduled))
+                toggle("同步万象设置", "与其他设备共用模糊音、上下文调频等设置，随词库一起同步，更新后自动重新部署", isOn: store.status.settings) { await store.setSettings($0) }
+                    .disabled(store.isBusy || !store.status.configured)
                 toggle("同步剪贴板", clipboardDetail, isOn: store.status.clipboard) { await store.setClipboard($0) }
                     .disabled(store.isBusy || !store.status.configured)
                 toggle("登录时打开", "登录后在菜单栏显示图标，不打开窗口", isOn: store.startsAtLogin) { store.setStartsAtLogin($0) }

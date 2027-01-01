@@ -114,6 +114,10 @@ final class Store {
         await perform { try await Engine.run(["schedule", isOn ? "on" : "off"]) }
     }
 
+    func setSettings(_ isOn: Bool) async {
+        await perform { try await Engine.run(["settings", isOn ? "on" : "off"]) }
+    }
+
     func setClipboard(_ isOn: Bool) async {
         await perform {
             // 先停止，再由引擎删除同步状态。

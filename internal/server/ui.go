@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/Sor85/rime-webdav/internal/settings"
 )
 
 const (
@@ -50,6 +53,13 @@ type device struct {
 	// Directory 是客户端设置中的“同步目录”。
 	Directory string     `json:"directory"`
 	Snapshots []snapshot `json:"snapshots"`
+	// Settings 是设备上传的万象设置，没有上传时为 nil。
+	Settings *deviceSettings `json:"settings"`
+}
+
+type deviceSettings struct {
+	Modified time.Time      `json:"modified"`
+	Items    settings.Items `json:"items"`
 }
 
 type snapshot struct {
@@ -164,7 +174,7 @@ func (u *ui) status(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// devices 按“<同步目录>/<设备>/<词典>.userdb.txt”查找词库。同步目录由客户端决定，所以检查全部目录。
+// devices 按“<同步目录>/<设备>/<词典>.userdb.txt”查找词库，以及同一目录中的万象设置。同步目录由客户端决定，所以检查全部目录。
 func (u *ui) devices() ([]device, error) {
 	files, err := fs.Sub(u.server.root.FS(), filesDir)
 	if err != nil {
@@ -180,7 +190,8 @@ func (u *ui) devices() ([]device, error) {
 			return err
 		}
 		folder := path.Dir(name)
-		if !entry.Type().IsRegular() || !strings.HasSuffix(name, snapshotSuffix) || folder == "." {
+		isSettings := path.Base(name) == SettingsFile
+		if !entry.Type().IsRegular() || !isSettings && !strings.HasSuffix(name, snapshotSuffix) || folder == "." {
 			return nil
 		}
 		info, err := entry.Info()
@@ -190,12 +201,18 @@ func (u *ui) devices() ([]device, error) {
 		if err != nil {
 			return err
 		}
-		found := device{Name: path.Base(folder), Directory: strings.TrimPrefix(path.Dir(folder), ".")}
+		found := device{Name: path.Base(folder), Snapshots: []snapshot{}, Directory: strings.TrimPrefix(path.Dir(folder), ".")}
 		index := slices.IndexFunc(devices, func(d device) bool { return d.Name == found.Name && d.Directory == found.Directory })
 		if index < 0 {
 			index = len(devices)
 			found.Alias = readAlias(files, folder)
 			devices = append(devices, found)
+		}
+		if isSettings {
+			if items := readSettings(files, name); items != nil {
+				devices[index].Settings = &deviceSettings{info.ModTime(), items}
+			}
+			return nil
 		}
 		devices[index].Snapshots = append(devices[index].Snapshots, snapshot{
 			Name: strings.TrimSuffix(path.Base(name), snapshotSuffix), Size: info.Size(), Modified: info.ModTime(),
@@ -203,6 +220,20 @@ func (u *ui) devices() ([]device, error) {
 		return nil
 	})
 	return devices, err
+}
+
+// readSettings 读取设备上传的万象设置。文件可以由任意客户端写入，所以限制大小，无法识别时返回 nil。
+func readSettings(files fs.FS, name string) settings.Items {
+	file, err := files.Open(name)
+	if err != nil {
+		return nil
+	}
+	defer file.Close()
+	var document struct{ Items settings.Items }
+	if json.NewDecoder(io.LimitReader(file, 64<<10)).Decode(&document) != nil {
+		return nil
+	}
+	return document.Items
 }
 
 // record 记录对用户有意义的 WebDAV 请求。

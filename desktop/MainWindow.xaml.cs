@@ -91,6 +91,7 @@ public partial class MainWindow
         DeviceId.Text = $"显示在服务器的网页中，不影响同步。留空时使用设备 ID：{status.Device}";
         FolderBox.Text = status.SyncDir;
         ScheduleSwitch.IsChecked = status.Scheduled;
+        SettingsSwitch.IsChecked = status.Settings;
         ClipboardSwitch.IsChecked = status.Clipboard;
         ShowClipboard();
         ShowState();
@@ -216,6 +217,23 @@ public partial class MainWindow
         });
     }
 
+    private async void OnSettings(object sender, RoutedEventArgs e)
+    {
+        var isOn = SettingsSwitch.IsChecked == true;
+        if (isOn == status.Settings) return;
+        await RunAsync(async () =>
+        {
+            try
+            {
+                await Engine.SetSettingsAsync(isOn);
+            }
+            finally
+            {
+                await RefreshAsync(false);
+            }
+        });
+    }
+
     private async void OnClipboard(object sender, RoutedEventArgs e)
     {
         var isOn = ClipboardSwitch.IsChecked == true;
@@ -308,6 +326,7 @@ public partial class MainWindow
         SaveButton.IsEnabled = isUsable;
         SyncButton.IsEnabled = isUsable && status.Configured;
         RenameButton.IsEnabled = isUsable && status.Configured;
+        SettingsSwitch.IsEnabled = !isBusy && status.Configured;
         ClipboardSwitch.IsEnabled = !isBusy && status.Configured;
         // 小狼毫不可用时仍允许关闭计划任务。
         ScheduleSwitch.IsEnabled = !isBusy && (status.Configured && status.Problem == "" || status.Scheduled);

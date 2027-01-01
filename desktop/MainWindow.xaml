@@ -55,6 +55,18 @@
                     <ui:ToggleSwitch x:Name="ScheduleSwitch" AutomationProperties.Name="自动同步" IsEnabled="False" Checked="OnSchedule" Unchecked="OnSchedule" />
                 </ui:CardControl>
 
+                <ui:CardControl Margin="0,0,0,12" Icon="{ui:SymbolIcon Options24}">
+                    <ui:CardControl.Header>
+                        <StackPanel>
+                            <TextBlock FontWeight="SemiBold" Text="同步万象设置" />
+                            <TextBlock Margin="0,2,0,0" FontSize="12" TextWrapping="Wrap"
+                                       Text="与其他设备共用模糊音、上下文调频等设置，随词库一起同步，更新后自动重新部署"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </ui:CardControl.Header>
+                    <ui:ToggleSwitch x:Name="SettingsSwitch" AutomationProperties.Name="同步万象设置" IsEnabled="False" Checked="OnSettings" Unchecked="OnSettings" />
+                </ui:CardControl>
+
                 <ui:CardControl Margin="0,0,0,12" Icon="{ui:SymbolIcon Clipboard24}">
                     <ui:CardControl.Header>
                         <StackPanel>

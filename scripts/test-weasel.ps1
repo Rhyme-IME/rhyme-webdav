@@ -111,8 +111,15 @@ try {
   # 万象设置：只放一份精简的方案，不加入方案列表，验证读写设置和重新部署。
   [IO.File]::WriteAllText("$user\wanxiang.schema.yaml", "schema:`n  schema_id: wanxiang`ntranslator:`n  contextual_suggestions: false`nspeller:`n  algebra:`n    __patch:`n      - wanxiang_algebra:/base/全拼`n")
   [IO.File]::WriteAllText("$user\wanxiang.custom.yaml", "patch:`r`n  # 保留的注释`r`n  translator/contextual_suggestions: false`r`n")
-  & $engine sync | Out-Default
   $settingsFile = "$work\data\files\Rime\sync\$id\wanxiang-settings.json"
+  & $engine sync | Out-Default
+  if (Test-Path $settingsFile) { throw '开关默认关闭，不应上传万象设置' }
+  $settingsToggle = (Find 'SettingsSwitch').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+  if ($settingsToggle.Current.ToggleState -ne 'Off') { throw '万象设置同步应默认关闭' }
+  $settingsToggle.Toggle()
+  foreach ($i in 1..40) { if ((& $engine status | ConvertFrom-Json).settings) { break }; Start-Sleep -Milliseconds 250 }
+  Capture '8-万象设置'
+  & $engine sync | Out-Default
   if (-not (Test-Path $settingsFile)) { Get-Content -Encoding utf8 $log; throw '没有上传万象设置' }
   [IO.File]::WriteAllText("$phone\wanxiang-settings.json",
     '{"version":1,"items":{"emoji":{"value":"true","time":1000},"contextual_suggestions":{"value":"true","time":1000},"fuzzy/z_zh":{"value":"true","time":1000}}}')
