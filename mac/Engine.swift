@@ -35,8 +35,17 @@ struct Status: Decodable, Equatable {
     /// 是否同步万象设置。
     var settings = false
     var last: Outcome?
-    var log = ""
-    var clipboardLog = ""
+}
+
+/// 一条日志，由引擎从文件中读出。
+struct LogEntry: Decodable, Equatable {
+    var time = ""
+    var source = ""
+    var problem = false
+    var text = ""
+
+    var date: Date? { Outcome(time: time).date }
+    var sourceTitle: String { source == "clipboard" ? "剪贴板" : "同步" }
 }
 
 /// 引擎输出的一行。
@@ -67,6 +76,11 @@ enum Engine {
 
     static func status() async throws -> Status {
         try JSONDecoder().decode(Status.self, from: Data(try await run(["status"]).utf8))
+    }
+
+    static func log() async throws -> [LogEntry] {
+        struct Page: Decodable { let entries: [LogEntry] }
+        return try JSONDecoder().decode(Page.self, from: Data(try await run(["log"]).utf8)).entries
     }
 
     /// 运行一个命令，返回最后一行输出。密码只经过标准输入，不出现在进程参数中。

@@ -24,6 +24,7 @@ final class Store {
     private(set) var step = ""
     private(set) var startsAtLogin = LoginItem.isEnabled
     var notice: Notice?
+    var showsLog = false
 
     // 表单内容。定时刷新时不覆盖正在填写的内容。
     var server = ""

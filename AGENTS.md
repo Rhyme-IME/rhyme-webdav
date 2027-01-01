@@ -10,6 +10,7 @@ Rime 个人词库和万象设置同步：WebDAV 服务端，以及 Windows 小�
 - `desktop`：Windows 桌面程序（WPF），内嵌同步引擎，只负责界面。图标由 `Assets/icon.py` 生成。
 - `mac`：macOS 菜单栏程序（SwiftUI），内嵌同步引擎，只负责界面和剪贴板。由 `scripts/build-mac.sh` 构建，不需要 Xcode。
 - `internal/settings`：万象设置的读写和合并规则。设置项的名称和取值与 rime-ios 的 `Shared/WanxiangOptions.swift` 一致，合并规则与 `SettingsSync.swift` 一致，修改时两边都要检查。
+- `internal/logs`：读取和清空引擎的日志，供桌面程序显示。
 - `internal/mirror`：WebDAV 客户端、快照搬运和剪贴板同步。规则与 rime-ios 的 `Packages/RimeSync` 一致，修改时两边都要检查。
 - `unraid`：Unraid 容器模板。
 
@@ -37,7 +38,7 @@ Rime 个人词库和万象设置同步：WebDAV 服务端，以及 Windows 小�
 - 合并成功后建立一个预热会话并保留，见 `openWarmSession`。不要结束它，否则词库会被释放；也不要改用小狼毫自然分配的编号，否则会被其他程序误用。
 - 定时同步只由计划任务或 launchd 负责，桌面程序是否运行、是否开机自启都不影响它。
 - 不修改用户的 `installation.yaml`。设备 ID 是服务器上的目录名，修改后旧目录会变成一台多余的设备。显示名称另存在设备目录的 `device-name.txt`，网页和电脑端读写同一个文件。
-- 日志不记录密码和词库内容。
+- 日志不记录密码和词库内容。界面通过引擎的 `log` 命令读取日志，不直接读文件；清空时截断而不是删除，因为 `clipboard run` 一直打开着文件。
 - 网页界面除设备名称外只读，路径在 `/.ui/` 下，以点开头所以不会与用户文件冲突。登录后的 Cookie 只能访问网页接口，不能访问 WebDAV。
 - 网页中的地址都用相对路径，放在反向代理的子路径下也要能用。
 - `web/dist/.gitkeep` 必须保留，否则没有构建网页时 Go 代码无法编译。它由 `web/public/.gitkeep` 在构建时复制过去。

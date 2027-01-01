@@ -45,11 +45,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let sync = menu.addItem(withTitle: "立即同步", action: store.canSync ? #selector(syncNow) : nil, keyEquivalent: "")
         sync.target = self
         menu.addItem(withTitle: "打开设置", action: #selector(showWindow), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "查看日志", action: #selector(showLog), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "退出", action: #selector(NSApplication.terminate), keyEquivalent: "")
     }
 
     @objc private func syncNow() { Task { await store.sync() } }
+
+    @objc private func showLog() {
+        showWindow()
+        store.showsLog = true
+    }
 
     @objc private func showWindow() {
         if window == nil {

@@ -66,8 +66,7 @@ struct MainView: View {
                 HStack {
                     Spacer()
                     Button("打开文件夹") { store.open(store.status.syncDir) }
-                    Button("打开日志") { store.open(store.status.log) }
-                    Button("剪贴板记录") { store.open(store.status.clipboardLog) }
+                    Button("查看日志") { store.showsLog = true }
                 }
             } header: {
                 Text("本机信息")
@@ -78,6 +77,7 @@ struct MainView: View {
         .formStyle(.grouped)
         .font(.system(size: 13))
         .environment(\.locale, Locale(identifier: "zh_CN"))
+        .sheet(isPresented: $store.showsLog) { LogView() }
     }
 
     private var clipboardDetail: String {

@@ -271,9 +271,7 @@ public partial class MainWindow
 
     private void OnOpenFolder(object sender, RoutedEventArgs e) => Open(status.SyncDir);
 
-    private void OnOpenLog(object sender, RoutedEventArgs e) => Open(status.Log);
-
-    private void OnOpenClipboardLog(object sender, RoutedEventArgs e) => Open(status.ClipboardLog);
+    private void OnOpenLog(object sender, RoutedEventArgs e) => new LogWindow { Owner = this }.ShowDialog();
 
     private void Open(string path)
     {

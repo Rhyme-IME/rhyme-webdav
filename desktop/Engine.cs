@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -42,8 +43,23 @@ public sealed class Status
     /// <summary>是否同步万象设置。</summary>
     public bool Settings { get; set; }
     public Outcome? Last { get; set; }
-    public string Log { get; set; } = "";
-    public string ClipboardLog { get; set; } = "";
+}
+
+/// <summary>一条日志，由引擎从文件中读出。</summary>
+public sealed class LogEntry
+{
+    public string Time { get; set; } = "";
+    public string Source { get; set; } = "";
+    public bool Problem { get; set; }
+    public string Text { get; set; } = "";
+    public string Detail =>
+        (DateTimeOffset.TryParse(Time, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time.LocalDateTime.ToString("MM-dd HH:mm:ss") : Time)
+        + "  " + (Source == "clipboard" ? "剪贴板" : "同步");
+}
+
+public sealed class LogPage
+{
+    public List<LogEntry> Entries { get; set; } = new();
 }
 
 /// <summary>调用同步引擎。引擎是独立的命令行程序，窗口关闭后计划任务仍能运行它。</summary>
@@ -91,6 +107,11 @@ public static class Engine
     public static Task SetClipboardAsync(bool enabled) => RunAsync(enabled ? "clipboard on" : "clipboard off");
 
     public static Task SetSettingsAsync(bool enabled) => RunAsync(enabled ? "settings on" : "settings off");
+
+    public static async Task<List<LogEntry>> LogAsync() =>
+        new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<LogPage>(await RunAsync("log")).Entries;
+
+    public static Task ClearLogAsync() => RunAsync("log clear");
 
     /// <summary>启动剪贴板同步。剪贴板内容只经过标准输入输出，关闭标准输入后进程退出。</summary>
     public static Process StartClipboard() => Start("clipboard run");
@@ -142,7 +163,7 @@ public static class Engine
     {
         try
         {
-            return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(line) ?? new();
+            return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Dictionary<string, object>>(line) ?? new();
         }
         catch (ArgumentException)
         {

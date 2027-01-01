@@ -19,6 +19,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/Sor85/rime-webdav/internal/logs"
 	"github.com/Sor85/rime-webdav/internal/mirror"
 	"github.com/Sor85/rime-webdav/internal/rime"
 )
@@ -34,6 +35,8 @@ const usage = `用法：rime-sync <命令>
   clipboard on|off  打开或关闭剪贴板同步
   clipboard run     持续同步剪贴板，由桌面程序运行
   settings on|off   打开或关闭万象设置同步
+  log           输出最近的日志
+  log clear     清空日志
   uninstall     删除定时任务、开机自启和保存的账号，不影响词库`
 
 func main() {
@@ -56,24 +59,28 @@ func run(arguments []string) error {
 		command = arguments[0]
 	}
 	switch {
+	case command == "log" && len(arguments) == 1:
+		return showLog(home)
+	case command == "log" && len(arguments) == 2 && arguments[1] == "clear":
+		return logs.Clear(logPath(home), clipboardLogPath(home))
 	case command == "status":
 		return emit(readStatus(home))
 	case command == "configure":
-		return configure(home, os.Stdin)
+		return noted(home, "保存服务器设置", configure(home, os.Stdin))
 	case command == "rename":
-		return rename(home, os.Stdin)
+		return noted(home, "修改本机名称", rename(home, os.Stdin))
 	case command == "sync":
 		return recorded(home)
 	case command == "schedule" && len(arguments) == 2 && arguments[1] == "on":
-		return installTask(home)
+		return noted(home, "打开自动同步", installTask(home))
 	case command == "schedule" && len(arguments) == 2 && arguments[1] == "off":
-		return removeTask()
+		return noted(home, "关闭自动同步", removeTask())
 	case command == "clipboard" && len(arguments) == 2 && (arguments[1] == "on" || arguments[1] == "off"):
-		return setClipboard(home, arguments[1] == "on")
+		return noted(home, switchName("剪贴板同步", arguments[1]), setClipboard(home, arguments[1] == "on"))
 	case command == "clipboard" && len(arguments) == 2 && arguments[1] == "run":
 		return runClipboard(home, os.Stdin)
 	case command == "settings" && len(arguments) == 2 && (arguments[1] == "on" || arguments[1] == "off"):
-		return setSettings(home, arguments[1] == "on")
+		return noted(home, switchName("万象设置同步", arguments[1]), setSettings(home, arguments[1] == "on"))
 	case command == "uninstall":
 		return uninstall(home)
 	default:
@@ -115,9 +122,6 @@ type status struct {
 	Clipboard  bool     `json:"clipboard"`
 	Settings   bool     `json:"settings"`
 	Last       *outcome `json:"last"`
-	Log        string   `json:"log"`
-	// ClipboardLog 是剪贴板同步记录的位置。
-	ClipboardLog string `json:"clipboardLog"`
 }
 
 // outcome 是一次同步的结果。定时任务在后台运行，桌面程序只能从文件得知结果。
@@ -138,7 +142,7 @@ const (
 )
 
 func readStatus(home string) status {
-	value := status{Username: "rime", Directory: "Rime/sync", Scheduled: hasTask(), Log: logPath(home), ClipboardLog: clipboardLogPath(home)}
+	value := status{Username: "rime", Directory: "Rime/sync", Scheduled: hasTask()}
 	if engine, err := findFrontend(); err != nil {
 		value.Problem = err.Error()
 	} else {
@@ -179,6 +183,40 @@ func openLog(path string) (*os.File, error) {
 	return os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 }
 
+// maxLogEntries 是界面显示的条数，更早的仍在文件中。
+const maxLogEntries = 500
+
+func showLog(home string) error {
+	entries, err := logs.Read(map[string]string{"sync": logPath(home), "clipboard": clipboardLogPath(home)}, maxLogEntries)
+	if err != nil {
+		return err
+	}
+	return emit(map[string]any{"entries": entries})
+}
+
+// noted 把用户的一次操作和结果写入日志，返回原来的错误。写不了日志时不影响操作。
+func noted(home, action string, result error) error {
+	file, err := openLog(logPath(home))
+	if err != nil {
+		return result
+	}
+	defer file.Close()
+	logger := slog.New(slog.NewTextHandler(file, nil))
+	if result != nil {
+		logger.Error(action+"失败", "错误", result)
+	} else {
+		logger.Info(action)
+	}
+	return result
+}
+
+func switchName(name, state string) string {
+	if state == "on" {
+		return "打开" + name
+	}
+	return "关闭" + name
+}
+
 var errBusy = errors.New("另一次同步正在进行")
 
 // recorded 执行同步，并把结果写入日志和状态文件。
@@ -195,18 +233,21 @@ func recorded(home string) error {
 	defer file.Close()
 	slog.SetDefault(slog.New(slog.NewTextHandler(file, nil)))
 
+	began := time.Now()
+	slog.Info("开始同步")
 	result, err := synchronize(home)
 	result.Time = time.Now()
+	elapsed := time.Since(began).Round(100 * time.Millisecond)
 	switch {
 	case errors.Is(err, errInterrupted):
 		// 本机词库没有合并完整，所以没有上传，下次同步会重新合并。
-		slog.Info("检测到打字，已中断", "下载", result.Downloaded)
+		slog.Info("检测到打字，已中断", "下载", result.Downloaded, "用时", elapsed)
 		result.Result, err = resultInterrupted, nil
 	case err != nil:
-		slog.Error("同步失败", "错误", err)
+		slog.Error("同步失败", "错误", err, "用时", elapsed)
 		result.Result, result.Message = resultFailed, err.Error()
 	default:
-		slog.Info("同步完成", "下载", result.Downloaded, "上传", result.Uploaded, "设置", result.Settings)
+		slog.Info("同步完成", "下载", result.Downloaded, "上传", result.Uploaded, "设置", result.Settings, "用时", elapsed)
 		result.Result = resultDone
 	}
 	data, encodeErr := json.Marshal(result)

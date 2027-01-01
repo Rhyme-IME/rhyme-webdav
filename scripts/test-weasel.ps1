@@ -179,6 +179,28 @@ try {
   }
   if (Select-String -Quiet "$env:LOCALAPPDATA\rime-sync\*.json", $log, $clipboardLog -Encoding utf8 -SimpleMatch -Pattern '来自', '不应上传') { throw '本机文件中留下了剪贴板内容' }
 
+  # 日志窗口要同时显示同步和剪贴板的日志，清空后仍能继续写入。
+  $entries = (& $engine log | ConvertFrom-Json).entries
+  foreach ($source in 'sync', 'clipboard') { if (-not ($entries | Where-Object source -eq $source)) { throw "日志中没有来源 $source" } }
+  if (-not ($entries | Where-Object { $_.problem -and $_.text -match '保存服务器设置失败' })) { throw '没有记录密码错误' }
+  $main = $script:window
+  (Find 'LogButton').SetFocus()
+  # 打开的是模态窗口，直接调用 Invoke 会一直等到窗口关闭。
+  [Windows.Forms.SendKeys]::SendWait(' ')
+  $dialog = $null
+  foreach ($i in 1..40) {
+    $dialog = $main.FindFirst('Children', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, '日志'))
+    if ($dialog) { break }
+    Start-Sleep -Milliseconds 250
+  }
+  if (-not $dialog) { Capture 'unexpected'; throw '没有打开日志窗口' }
+  $script:window = $dialog
+  Start-Sleep 1
+  Capture '9-日志'
+  if (-not (Find 'ExportButton').Current.IsEnabled) { throw '日志窗口没有内容' }
+  $dialog.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
+  $script:window = $main
+
   # 关闭窗口后留在通知区域，再次双击程序时重新显示。
   function IsShown { $app.Refresh(); $app.MainWindowHandle -ne 0 }
   function Wait-Shown($expected, $message) {
