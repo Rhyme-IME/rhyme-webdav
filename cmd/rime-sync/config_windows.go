@@ -19,6 +19,8 @@ type config struct {
 	Directory string `json:"directory"`
 	// Protected 是用 DPAPI 加密的密码，只有当前 Windows 用户能解密。
 	Protected []byte `json:"protected"`
+	// Clipboard 表示同步剪贴板，默认关闭。
+	Clipboard bool `json:"clipboard"`
 
 	password string
 }

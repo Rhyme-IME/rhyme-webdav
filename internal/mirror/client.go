@@ -139,31 +139,44 @@ func (c *Client) url(path []string, directory bool) *url.URL {
 }
 
 func (c *Client) do(ctx context.Context, method string, target *url.URL, body []byte, accepted ...int) ([]byte, error) {
+	header := http.Header{}
+	if method == "PROPFIND" {
+		header.Set("Depth", "1")
+		header.Set("Content-Type", "application/xml; charset=utf-8")
+	}
+	data, _, err := c.exchange(ctx, method, target, body, header, accepted...)
+	return data, err
+}
+
+// exchange 发送请求，返回响应的内容和头部。状态码不符时也返回头部。
+func (c *Client) exchange(ctx context.Context, method string, target *url.URL, body []byte, header http.Header, accepted ...int) ([]byte, http.Header, error) {
 	request, err := http.NewRequestWithContext(ctx, method, target.String(), bytes.NewReader(body))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	request.Header = header
 	request.SetBasicAuth(c.username, c.password)
-	if method == "PROPFIND" {
-		request.Header.Set("Depth", "1")
-		request.Header.Set("Content-Type", "application/xml; charset=utf-8")
-	}
 	response, err := c.http.Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("无法连接服务器：%w", err)
+		return nil, nil, fmt.Errorf("无法连接服务器：%w", err)
 	}
 	defer response.Body.Close()
 	for _, status := range accepted {
 		if response.StatusCode == status {
-			return io.ReadAll(response.Body)
+			data, err := io.ReadAll(response.Body)
+			return data, response.Header, err
 		}
 	}
 	switch response.StatusCode {
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return nil, ErrUnauthorized
+		return nil, response.Header, ErrUnauthorized
 	case http.StatusNotFound:
-		return nil, fmt.Errorf("%w：%s", ErrNotFound, target.Path)
+		return nil, response.Header, fmt.Errorf("%w：%s", ErrNotFound, target.Path)
+	case http.StatusNotModified:
+		return nil, response.Header, errNotModified
+	case http.StatusConflict:
+		return nil, response.Header, fmt.Errorf("%w：%s", errConflict, target.Path)
 	default:
-		return nil, fmt.Errorf("WebDAV 返回错误 %d：%s", response.StatusCode, target.Path)
+		return nil, response.Header, fmt.Errorf("WebDAV 返回错误 %d：%s", response.StatusCode, target.Path)
 	}
 }

@@ -52,6 +52,7 @@ func serve(address string) error {
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Minute,
 		WriteTimeout: 10 * time.Minute, IdleTimeout: 2 * time.Minute,
 	}
+	httpServer.RegisterOnShutdown(handler.StopWaiting)
 	failed := make(chan error, 1)
 	go func() { failed <- httpServer.ListenAndServe() }()
 	slog.Info("已启动", "address", address)

@@ -210,6 +210,8 @@ func (u *ui) record(r *http.Request, status int) {
 	switch {
 	case path.Base(r.URL.Path) == DeviceNameFile && status < http.StatusBadRequest:
 		// 电脑端每次同步都会读取设备名称，记录下来会淹没词库的活动。
+	case isClipboard(r) && status < http.StatusBadRequest:
+		// 客户端会不断检查剪贴板。
 	case status == http.StatusUnauthorized:
 		// 不少客户端先发一次不带账号的请求，收到 401 后才登录，这不是错误。
 		if r.Header.Get("Authorization") != "" {

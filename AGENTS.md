@@ -8,7 +8,7 @@ Rime 个人词库同步：WebDAV 服务端，以及 Windows 小狼毫的同步�
 - `web`：服务端的网页界面（React + shadcn/ui），构建结果由 `web/embed.go` 嵌入服务端。
 - `cmd/rime-sync`：Windows 同步引擎，命令行程序，逐行输出 JSON。计划任务直接运行它。
 - `desktop`：Windows 桌面程序（WPF），内嵌同步引擎，只负责界面。图标由 `Assets/icon.py` 生成。
-- `internal/mirror`：WebDAV 客户端和快照搬运。规则与 rime-ios 的 `Packages/RimeSync` 一致，修改时两边都要检查。
+- `internal/mirror`：WebDAV 客户端、快照搬运和剪贴板同步。规则与 rime-ios 的 `Packages/RimeSync` 一致，修改时两边都要检查。
 - `unraid`：Unraid 容器模板。
 
 ## 验证
@@ -17,6 +17,8 @@ Rime 个人词库同步：WebDAV 服务端，以及 Windows 小狼毫的同步�
 
 ## 约定
 
+- 剪贴板只有 `<同步目录>/clipboard.txt` 一个文件，是下一条规则的唯一例外。桌面程序负责读写系统剪贴板，引擎的 `clipboard run` 负责联网，内容只经过标准输入输出。状态文件和日志只能记录摘要，不能记录原文。
+- 剪贴板靠长轮询实时送达：客户端对 `clipboard.txt` 发 GET，带 `If-None-Match` 和 `Prefer: wait=秒数`，服务端等到有新内容才返回，并用 `Preference-Applied` 表明支持等待。没有这个响应头时，客户端按间隔检查。直接改磁盘上的文件不会触发通知。
 - 每台设备只写自己的 `installation_id` 目录。服务端不开放删除和移动，客户端也不提供。
 - 上传和下载都先写临时文件再改名，中断时不能留下半份词库，否则会被其他设备合并。
 - 词频合并只由 librime 完成。只有网页界面会解析词库，仅用于显示，见 `internal/server/entries.go`。

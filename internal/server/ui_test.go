@@ -129,6 +129,11 @@ func Test网页内容(t *testing.T) {
 	if strings.Join(kinds, " ") != "download upload upload upload" || got.Events[0].Remote != "127.0.0.1" {
 		t.Fatalf("%+v", got.Events)
 	}
+	expect(t, 201, "PUT", server.URL+"/Rime/sync/clipboard.txt", "剪贴板")
+	expect(t, 200, "GET", server.URL+"/Rime/sync/clipboard.txt", "")
+	if _, after := open(t, client, server); len(after.Events) != len(got.Events) || len(after.Devices) != 2 {
+		t.Fatalf("剪贴板不应显示在网页中：%+v", after)
+	}
 	for range maxEvents + 5 {
 		expect(t, 204, "PUT", server.URL+"/Rime/sync/windows/note.txt", "2")
 	}

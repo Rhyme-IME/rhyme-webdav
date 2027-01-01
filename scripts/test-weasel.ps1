@@ -121,6 +121,38 @@ try {
   # 模拟在网页中修改，之后的同步应更新到本机。
   [IO.File]::WriteAllText($nameFile, 'web-name')
 
+  # 剪贴板与同步目录中的 clipboard.txt 双向同步，开启之前复制的内容不上传。
+  $clipboardFile = "$work\data\files\Rime\sync\clipboard.txt"
+  function Wait-Until($message, $check) {
+    foreach ($i in 1..60) { if (& $check) { return }; Start-Sleep -Milliseconds 500 }
+    Capture 'unexpected'
+    throw "$message：$((Find 'ClipboardDetail').Current.Name)"
+  }
+  Set-Clipboard '开启之前复制的'
+  $clipboardToggle = (Find 'ClipboardSwitch').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+  if ($clipboardToggle.Current.ToggleState -ne 'Off') { throw '剪贴板同步应默认关闭' }
+  $clipboardToggle.Toggle()
+  Start-Sleep 8
+  if (Test-Path $clipboardFile) { throw '上传了开启之前复制的内容' }
+  Set-Clipboard "来自电脑`r`n第二行"
+  Wait-Until '没有上传剪贴板' { (Test-Path $clipboardFile) -and [IO.File]::ReadAllText($clipboardFile) -eq "来自电脑`n第二行" }
+  # 像手机一样通过 WebDAV 上传，服务器应立即通知电脑，不用等到下一次定时检查。
+  $account = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("rime:$env:DAV_PASSWORD"))
+  $watch = [Diagnostics.Stopwatch]::StartNew()
+  Invoke-WebRequest -Method Put 'http://127.0.0.1:5005/Rime/sync/clipboard.txt' -Headers @{ Authorization = $account } `
+    -Body ([Text.Encoding]::UTF8.GetBytes("来自手机`n第二行")) | Out-Null
+  while ((Get-Clipboard -Raw) -ne "来自手机`r`n第二行" -and $watch.ElapsedMilliseconds -lt 30000) { Start-Sleep -Milliseconds 50 }
+  "手机上传后 $($watch.ElapsedMilliseconds) 毫秒写入剪贴板"
+  if ($watch.ElapsedMilliseconds -ge 3000) { Capture 'unexpected'; throw "没有实时取回剪贴板：$((Find 'ClipboardDetail').Current.Name)" }
+  Capture '7-剪贴板'
+  $secret = [Windows.Forms.DataObject]::new()
+  $secret.SetText('不应上传的密码')
+  $secret.SetData('ExcludeClipboardContentFromMonitorProcessing', [IO.MemoryStream]::new([byte[]](0, 0, 0, 0)))
+  [Windows.Forms.Clipboard]::SetDataObject($secret, $true)
+  Start-Sleep 3
+  if ([IO.File]::ReadAllText($clipboardFile) -match '密码') { throw '上传了标记为保密的内容' }
+  if (Select-String -Quiet "$env:LOCALAPPDATA\rime-sync\*.json", $log -Encoding utf8 -SimpleMatch -Pattern '来自') { throw '本机文件中留下了剪贴板内容' }
+
   # 关闭窗口后留在通知区域，再次双击程序时重新显示。
   function IsShown { $app.Refresh(); $app.MainWindowHandle -ne 0 }
   function Wait-Shown($expected, $message) {
@@ -242,6 +274,8 @@ try {
   if ([BitConverter]::ToUInt32($reply, 0) -ne 0x40000001) { throw '预热会话没有保留' }
 
   if ((& $engine status | ConvertFrom-Json).name -ne 'web-name') { throw '同步后没有更新本机名称' }
+  foreach ($i in 1..20) { if (-not (Get-Process rime-sync -ErrorAction Ignore)) { break }; Start-Sleep -Milliseconds 500 }
+  if (Get-Process rime-sync -ErrorAction Ignore) { throw '桌面程序结束后剪贴板同步仍在运行' }
   & $engine uninstall
   if ($LASTEXITCODE) { throw '卸载失败' }
   if (Get-Autostart) { throw '卸载后仍有启动项' }

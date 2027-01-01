@@ -32,6 +32,8 @@ const usage = `用法：rime-sync <命令>
   sync          立即同步
   schedule on   创建每小时同步一次的计划任务
   schedule off  删除计划任务
+  clipboard on|off  打开或关闭剪贴板同步
+  clipboard run     持续同步剪贴板，由桌面程序运行
   uninstall     删除计划任务、开机自启和保存的账号，不影响词库`
 
 func main() {
@@ -67,6 +69,10 @@ func run(arguments []string) error {
 		return installTask(home)
 	case command == "schedule" && len(arguments) == 2 && arguments[1] == "off":
 		return removeTask()
+	case command == "clipboard" && len(arguments) == 2 && (arguments[1] == "on" || arguments[1] == "off"):
+		return setClipboard(home, arguments[1] == "on")
+	case command == "clipboard" && len(arguments) == 2 && arguments[1] == "run":
+		return runClipboard(home, os.Stdin)
 	case command == "uninstall":
 		return uninstall(home)
 	default:
@@ -92,6 +98,7 @@ type status struct {
 	// Configured 表示已经保存过可用的账号。
 	Configured bool     `json:"configured"`
 	Scheduled  bool     `json:"scheduled"`
+	Clipboard  bool     `json:"clipboard"`
 	Last       *outcome `json:"last"`
 	Log        string   `json:"log"`
 }
@@ -124,7 +131,7 @@ func readStatus(home string) status {
 		}
 	}
 	if config, err := loadConfig(home); err == nil {
-		value.Configured = true
+		value.Configured, value.Clipboard = true, config.Clipboard
 		value.Server, value.Username, value.Directory = config.Server, config.Username, config.Directory
 	}
 	if data, err := os.ReadFile(namePath(home)); err == nil {
@@ -231,11 +238,7 @@ func newMirror(home string, config config, weasel weasel) (*mirror.Mirror, error
 	if err != nil {
 		return nil, err
 	}
-	client, err := mirror.NewClient(config.Server, config.Username, config.password)
-	if err != nil {
-		return nil, err
-	}
-	remote, err := mirror.SplitRemote(config.Directory)
+	client, remote, err := connect(config)
 	if err != nil {
 		return nil, err
 	}
@@ -245,6 +248,15 @@ func newMirror(home string, config config, weasel weasel) (*mirror.Mirror, error
 	}, nil
 }
 
+func connect(config config) (*mirror.Client, []string, error) {
+	client, err := mirror.NewClient(config.Server, config.Username, config.password)
+	if err != nil {
+		return nil, nil, err
+	}
+	remote, err := mirror.SplitRemote(config.Directory)
+	return client, remote, err
+}
+
 // configure 测试连接后保存设置。密码留空时沿用已保存的密码。
 func configure(home string, input io.Reader) error {
 	var form struct{ Server, Username, Password, Directory string }
@@ -252,8 +264,9 @@ func configure(home string, input io.Reader) error {
 		return fmt.Errorf("设置内容无效：%w", err)
 	}
 	next := config{Server: form.Server, Username: form.Username, Directory: form.Directory, password: form.Password}
+	previous, err := loadConfig(home)
+	next.Clipboard = previous.Clipboard
 	if next.password == "" {
-		previous, err := loadConfig(home)
 		if err != nil {
 			return errors.New("需要填写密码")
 		}
@@ -330,7 +343,7 @@ func uninstall(home string) error {
 	if err := removeAutostart(); err != nil {
 		return fmt.Errorf("删除开机自启：%w", err)
 	}
-	for _, name := range []string{"config.json", "state.json", "last.json", "name.txt", "sync.log", "sync.log.old"} {
+	for _, name := range []string{"config.json", "state.json", "last.json", "name.txt", "clipboard.json", "sync.log", "sync.log.old"} {
 		if err := os.Remove(filepath.Join(home, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}

@@ -15,6 +15,7 @@ public partial class App : Application
     private EventWaitHandle? activation;
     private MainWindow? window;
     private Tray? tray;
+    private readonly ClipboardSync clipboard = new();
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -46,11 +47,25 @@ public partial class App : Application
             Shutdown(1);
             return;
         }
-        window = new MainWindow();
+        window = new MainWindow(clipboard);
         tray = new Tray(Reveal, Quit);
         if (!isBackground) Reveal();
+        StartClipboard();
         SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
         ThreadPool.RegisterWaitForSingleObject(activation, (_, _) => Dispatcher.BeginInvoke(new Action(Reveal)), null, Timeout.Infinite, false);
+    }
+
+    /// <summary>开机自启时不打开窗口，所以不能等窗口读取状态。</summary>
+    private async void StartClipboard()
+    {
+        try
+        {
+            if ((await Engine.StatusAsync()).Clipboard && !clipboard.IsRunning) clipboard.Start();
+        }
+        catch (Exception)
+        {
+            // 窗口会显示读取状态时的错误。
+        }
     }
 
     private void Reveal()
@@ -76,6 +91,7 @@ public partial class App : Application
     {
         // 静态事件不取消订阅会阻止对象释放。
         SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
+        clipboard.Dispose();
         tray?.Dispose();
         base.OnExit(e);
     }

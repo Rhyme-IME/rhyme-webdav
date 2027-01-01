@@ -1,0 +1,82 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/Sor85/rime-webdav/internal/mirror"
+)
+
+// clipboardInterval 是服务器不支持等待更新时的检查间隔。
+const clipboardInterval = 5 * time.Second
+
+func clipboardPath(home string) string { return filepath.Join(home, "clipboard.json") }
+
+// setClipboard 保存开关。开启和关闭时都删除状态，这样不会上传开启之前复制的内容。
+func setClipboard(home string, enabled bool) error {
+	config, err := loadConfig(home)
+	if err != nil {
+		return err
+	}
+	config.Clipboard = enabled
+	if err := config.save(home); err != nil {
+		return err
+	}
+	if err := os.Remove(clipboardPath(home)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// runClipboard 持续同步剪贴板，直到标准输入关闭。剪贴板由桌面程序读写，内容只经过标准输入输出。
+//
+// 输入每行是 mirror.Copied，输出 {"text"} 表示其他设备的新内容，{"problem"} 表示连接状态，为空时正常。
+func runClipboard(home string, input io.Reader) error {
+	config, err := loadConfig(home)
+	if err != nil {
+		return err
+	}
+	client, remote, err := connect(config)
+	if err != nil {
+		return err
+	}
+	// 标准输入关闭后立即放弃正在进行的请求，避免关闭同步后又写入状态。
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	copied := make(chan mirror.Copied)
+	go func() {
+		defer cancel()
+		decoder := json.NewDecoder(input)
+		for {
+			var item mirror.Copied
+			if decoder.Decode(&item) != nil {
+				return
+			}
+			select {
+			case copied <- item:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	problem := "未连接"
+	clipboard := mirror.Clipboard{Client: client, Remote: remote, StatePath: clipboardPath(home)}
+	clipboard.Run(ctx, clipboardInterval, copied, func(text string) {
+		emit(map[string]string{"text": text})
+	}, func(err error) {
+		latest := ""
+		if err != nil {
+			latest = err.Error()
+		}
+		if latest != problem {
+			problem = latest
+			emit(map[string]string{"problem": problem})
+		}
+	})
+	return nil
+}

@@ -45,6 +45,8 @@ type Handler struct {
 	root   *os.Root
 	dav    *webdav.Handler
 	ui     *ui
+	// clipboard 通知等待剪贴板更新的请求。
+	clipboard broadcast
 }
 
 // New 准备数据目录并返回 HTTP 处理器。
@@ -105,8 +107,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 	h.serve(recorder, r)
-	slog.Info("请求", "method", r.Method, "path", r.URL.Path, "status", recorder.status,
-		"remote", r.RemoteAddr, "ms", time.Since(start).Milliseconds())
+	// 客户端会不断检查剪贴板，正常的检查不写日志。
+	if !isClipboard(r) || r.Method != http.MethodGet || recorder.status == http.StatusUnauthorized || recorder.status >= http.StatusInternalServerError {
+		slog.Info("请求", "method", r.Method, "path", r.URL.Path, "status", recorder.status,
+			"remote", r.RemoteAddr, "ms", time.Since(start).Milliseconds())
+	}
 	h.ui.record(r, recorder.status)
 }
 
@@ -125,7 +130,12 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodPut:
 		h.put(w, r, name)
-	case http.MethodOptions, http.MethodGet, http.MethodHead, "PROPFIND", "MKCOL":
+	case http.MethodGet:
+		if isClipboard(r) {
+			h.waitForClipboard(w, r, name)
+		}
+		h.dav.ServeHTTP(w, r)
+	case http.MethodOptions, http.MethodHead, "PROPFIND", "MKCOL":
 		h.dav.ServeHTTP(w, r)
 	default:
 		// 同步不需要删除和移动。不开放这些操作，客户端出错时也不会丢掉其他设备的词库。
@@ -180,6 +190,9 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, name string) {
 		slog.Error("写入失败", "path", name, "error", err)
 		http.Error(w, "写入失败", http.StatusInternalServerError)
 		return
+	}
+	if isClipboard(r) {
+		h.clipboard.send(false)
 	}
 	if created {
 		w.WriteHeader(http.StatusCreated)

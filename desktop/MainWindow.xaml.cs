@@ -16,9 +16,13 @@ public partial class MainWindow
     private Status status = new();
     private bool isBusy;
 
-    public MainWindow()
+    private readonly ClipboardSync clipboard;
+
+    public MainWindow(ClipboardSync clipboard)
     {
+        this.clipboard = clipboard;
         InitializeComponent();
+        clipboard.Changed += ShowClipboard;
         Loaded += async (_, _) => await RunAsync(() => RefreshAsync(true));
         // 计划任务可能在窗口打开期间完成，需要定时更新结果。隐藏时不更新，重新显示时立即更新。
         timer.Tick += async (_, _) => await PollAsync();
@@ -87,8 +91,17 @@ public partial class MainWindow
         DeviceId.Text = $"显示在服务器的网页中，不影响同步。留空时使用设备 ID：{status.Device}";
         FolderBox.Text = status.SyncDir;
         ScheduleSwitch.IsChecked = status.Scheduled;
+        ClipboardSwitch.IsChecked = status.Clipboard;
+        ShowClipboard();
         ShowState();
         UpdateButtons();
+    }
+
+    private void ShowClipboard()
+    {
+        ClipboardDetail.Text = status.Clipboard && clipboard.Problem != ""
+            ? "无法同步：" + clipboard.Problem
+            : "与手机共用最新复制的一条文字，以明文保存在服务器上，复制的密码也可能被上传。退出程序后停止";
     }
 
     private void ShowState()
@@ -167,6 +180,8 @@ public partial class MainWindow
             throw;
         }
         await RefreshAsync(true);
+        // 账号或服务器可能已经改变。
+        if (status.Clipboard) clipboard.Start();
         if (isFirst) await SyncAsync();
         else ShowNotice(InfoBarSeverity.Success, "设置已保存", "");
     });
@@ -191,6 +206,26 @@ public partial class MainWindow
             try
             {
                 await Engine.ScheduleAsync(isOn);
+            }
+            finally
+            {
+                await RefreshAsync(false);
+            }
+        });
+    }
+
+    private async void OnClipboard(object sender, RoutedEventArgs e)
+    {
+        var isOn = ClipboardSwitch.IsChecked == true;
+        if (isOn == status.Clipboard) return;
+        await RunAsync(async () =>
+        {
+            try
+            {
+                // 先停止，再由引擎删除同步状态。
+                if (!isOn) clipboard.Stop();
+                await Engine.SetClipboardAsync(isOn);
+                if (isOn) clipboard.Start();
             }
             finally
             {
@@ -269,6 +304,7 @@ public partial class MainWindow
         SaveButton.IsEnabled = isUsable;
         SyncButton.IsEnabled = isUsable && status.Configured;
         RenameButton.IsEnabled = isUsable && status.Configured;
+        ClipboardSwitch.IsEnabled = !isBusy && status.Configured;
         // 小狼毫不可用时仍允许关闭计划任务。
         ScheduleSwitch.IsEnabled = !isBusy && (status.Configured && status.Problem == "" || status.Scheduled);
     }

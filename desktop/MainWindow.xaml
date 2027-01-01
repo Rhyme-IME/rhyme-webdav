@@ -55,6 +55,17 @@
                     <ui:ToggleSwitch x:Name="ScheduleSwitch" AutomationProperties.Name="自动同步" IsEnabled="False" Checked="OnSchedule" Unchecked="OnSchedule" />
                 </ui:CardControl>
 
+                <ui:CardControl Margin="0,0,0,12" Icon="{ui:SymbolIcon Clipboard24}">
+                    <ui:CardControl.Header>
+                        <StackPanel>
+                            <TextBlock FontWeight="SemiBold" Text="同步剪贴板" />
+                            <TextBlock x:Name="ClipboardDetail" Margin="0,2,0,0" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </ui:CardControl.Header>
+                    <ui:ToggleSwitch x:Name="ClipboardSwitch" AutomationProperties.Name="同步剪贴板" IsEnabled="False" Checked="OnClipboard" Unchecked="OnClipboard" />
+                </ui:CardControl>
+
                 <ui:CardControl Margin="0,0,0,12" Icon="{ui:SymbolIcon Power24}">
                     <ui:CardControl.Header>
                         <StackPanel>

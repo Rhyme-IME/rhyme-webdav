@@ -36,6 +36,7 @@ public sealed class Status
     public string Directory { get; set; } = "";
     public bool Configured { get; set; }
     public bool Scheduled { get; set; }
+    public bool Clipboard { get; set; }
     public Outcome? Last { get; set; }
     public string Log { get; set; } = "";
 }
@@ -82,10 +83,21 @@ public static class Engine
     public static async Task<Outcome> SyncAsync(Action<string> onStage) =>
         new JavaScriptSerializer().Deserialize<Outcome>(await RunAsync("sync", onStage: onStage));
 
-    /// <summary>运行一个命令，返回最后一行输出。密码只经过标准输入，不出现在命令行中。</summary>
-    private static async Task<string> RunAsync(string arguments, string? input = null, Action<string>? onStage = null)
+    public static Task SetClipboardAsync(bool enabled) => RunAsync(enabled ? "clipboard on" : "clipboard off");
+
+    /// <summary>启动剪贴板同步。剪贴板内容只经过标准输入输出，关闭标准输入后进程退出。</summary>
+    public static Process StartClipboard() => Start("clipboard run");
+
+    public static async Task WriteLineAsync(Process process, object value)
     {
-        using var process = new Process
+        var bytes = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(value) + "\n");
+        await process.StandardInput.BaseStream.WriteAsync(bytes, 0, bytes.Length);
+        await process.StandardInput.BaseStream.FlushAsync();
+    }
+
+    private static Process Start(string arguments)
+    {
+        var process = new Process
         {
             StartInfo = new ProcessStartInfo(Program, arguments)
             {
@@ -95,6 +107,13 @@ public static class Engine
             },
         };
         process.Start();
+        return process;
+    }
+
+    /// <summary>运行一个命令，返回最后一行输出。密码只经过标准输入，不出现在命令行中。</summary>
+    private static async Task<string> RunAsync(string arguments, string? input = null, Action<string>? onStage = null)
+    {
+        using var process = Start(arguments);
         if (input != null)
         {
             var bytes = Encoding.UTF8.GetBytes(input);
@@ -112,7 +131,7 @@ public static class Engine
         throw new EngineException(Parse(last).TryGetValue("error", out var error) ? (string)error : "同步程序意外退出");
     }
 
-    private static Dictionary<string, object> Parse(string line)
+    public static Dictionary<string, object> Parse(string line)
     {
         try
         {
