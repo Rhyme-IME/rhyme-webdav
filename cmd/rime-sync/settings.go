@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/Sor85/rime-webdav/internal/mirror"
-	"github.com/Sor85/rime-webdav/internal/settings"
+	"github.com/Sor85/rime-webdav/settings"
 )
 
 func settingsPath(home string) string { return filepath.Join(home, "settings.json") }
@@ -31,7 +31,7 @@ func setSettings(home string, enabled bool) error {
 
 // syncSettings 同步万象设置，返回从其他设备更新的项数。没有安装万象标准版时跳过。
 func syncSettings(ctx context.Context, home string, engine frontend, sync *mirror.Mirror) (int, error) {
-	config, err := settings.Load(engine.dataDir())
+	config, err := settings.Load(engine.dataDir(), engine.dataDir())
 	if errors.Is(err, settings.ErrNotInstalled) {
 		slog.Info("跳过设置", "原因", err)
 		return 0, nil
@@ -52,7 +52,7 @@ func applySettings(home string, engine frontend, changes settings.Values) error 
 		return errInterrupted
 	}
 	stage("deploy")
-	config, err := settings.Load(engine.dataDir())
+	config, err := settings.Load(engine.dataDir(), engine.dataDir())
 	if err != nil {
 		return err
 	}

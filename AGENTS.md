@@ -9,8 +9,9 @@ Rime 个人词库和万象设置同步：WebDAV 服务端，以及 Windows 小�
 - `cmd/rime-sync`：Windows 和 macOS 共用的同步引擎，命令行程序，逐行输出 JSON。计划任务和 launchd 直接运行它。平台相关的部分在 `*_windows.go` 和 `*_darwin.go`，输入法的操作统一在 `frontend` 接口后面。
 - `desktop`：Windows 桌面程序（WPF），内嵌同步引擎，只负责界面。图标由 `Assets/icon.py` 生成。
 - `mac`：macOS 菜单栏程序（SwiftUI），内嵌同步引擎，只负责界面和剪贴板。由 `scripts/build-mac.sh` 构建，不需要 Xcode。
-- `internal/settings`：万象设置的读写和合并规则。设置项的名称和取值与 rime-ios 的 `Shared/WanxiangOptions.swift` 一致，合并规则与 `SettingsSync.swift` 一致，修改时两边都要检查。
-- `internal/logs`：读取和清空引擎的日志，供桌面程序显示。
+- `settings`：万象设置的读写和合并规则，rime-windows 也引用它。设置项的名称和取值与 rime-ios 的 `Shared/WanxiangOptions.swift` 一致，合并规则与 `SettingsSync.swift` 一致，修改时两边都要检查。
+- `logs`：读取和清空引擎的日志，供桌面程序显示，rime-windows 也引用它。
+- `weasel`：与小狼毫服务的管道通信，rime-windows 也引用它。
 - `internal/mirror`：WebDAV 客户端、快照搬运和剪贴板同步。规则与 rime-ios 的 `Packages/RimeSync` 一致，修改时两边都要检查。
 - `unraid`：Unraid 容器模板。
 

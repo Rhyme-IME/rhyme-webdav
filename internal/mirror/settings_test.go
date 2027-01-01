@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Sor85/rime-webdav/internal/settings"
+	"github.com/Sor85/rime-webdav/settings"
 )
 
 // syncSettings 同步一次，并像真实设备一样把修改写回 local。

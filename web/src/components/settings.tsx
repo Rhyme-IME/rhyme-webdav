@@ -6,7 +6,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatTime, type Device } from "@/lib/api"
 
-/** 设置项的中文名，按显示顺序排列。名称与 internal/settings/config.go 一致。 */
+/** 设置项的中文名，按显示顺序排列。名称与 settings/config.go 一致。 */
 const titles = new Map([
   ["script", "字形"],
   ["emoji", "表情候选"],

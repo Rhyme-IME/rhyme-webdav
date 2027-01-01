@@ -42,7 +42,7 @@ func load(t *testing.T, custom, user string) *Config {
 			t.Fatal(err)
 		}
 	}
-	config, err := Load(directory)
+	config, err := Load(directory, directory)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,65 @@ func Test往返后恢复原样(t *testing.T) {
 	}
 	apply(t, config, flipped)
 	apply(t, config, before)
-	if !maps.Equal(config.Values(), before) || !strings.Contains(config.custom, "schema/icon: RimeWinIcon/zh.ico") {
-		t.Fatal(config.custom)
+	if !maps.Equal(config.Values(), before) || !strings.Contains(config.text, "schema/icon: RimeWinIcon/zh.ico") {
+		t.Fatal(config.text)
+	}
+}
+
+func Test万象与用户文件分开存放(t *testing.T) {
+	shared, user := t.TempDir(), t.TempDir()
+	write := func(directory, name, text string) {
+		if err := os.WriteFile(filepath.Join(directory, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Load(shared, user); err != ErrNotInstalled {
+		t.Fatal(err)
+	}
+	write(shared, schemaFile, testSchema)
+	write(shared, defaultFile, "menu:\n  page_size: 6\n")
+	config, err := Load(shared, user)
+	if err != nil || config.Values()["page_size"] != "6" {
+		t.Fatal(config, err)
+	}
+	// 用户目录中的同名文件优先。
+	write(user, defaultFile, "menu:\n  page_size: 5\n")
+	write(user, defaultCustomFile, "")
+	if config, err = Load(shared, user); err != nil || config.Values()["page_size"] != "5" {
+		t.Fatal(config, err)
+	}
+	write(user, defaultCustomFile, "patch:\n  menu/page_size: 9\n")
+	if config, err = Load(shared, user); err != nil || config.Values()["page_size"] != "9" {
+		t.Fatal(config, err)
+	}
+}
+
+func Test更换双拼方案(t *testing.T) {
+	names := []string{"全拼", "自然码", "小鹤双拼"}
+	config := load(t, "", "")
+	if name, ok := config.Rule("base/", names); !ok || name != "全拼" {
+		t.Fatal(name, ok)
+	}
+	if err := config.SetRule("base/", names, "全拼"); err != nil || config.Text() != "" {
+		t.Fatal("没有变化时不应修改", config.Text(), err)
+	}
+	if err := config.SetRule("base/", names, "小鹤双拼"); err != nil {
+		t.Fatal(err)
+	}
+	if want := "patch:\n  speller/algebra:\n    __patch:\n      - wanxiang_algebra:/base/小鹤双拼\n"; config.Text() != want {
+		t.Fatalf("得到：\n%s", config.Text())
+	}
+	// 注释、其他规则和模糊音都不受影响。
+	config = load(t, "patch:\n  speller/algebra:\n    __patch:\n      - wanxiang_algebra:/模糊音_nl\n      - wanxiang_algebra:/base/自然码  # 说明\n      - wanxiang_algebra:/26jian\n", "")
+	if err := config.SetRule("base/", names, "全拼"); err != nil {
+		t.Fatal(err)
+	}
+	if want := "patch:\n  speller/algebra:\n    __patch:\n      - wanxiang_algebra:/模糊音_nl\n      - wanxiang_algebra:/base/全拼  # 说明\n      - wanxiang_algebra:/26jian\n"; config.Text() != want {
+		t.Fatalf("得到：\n%s", config.Text())
+	}
+	// 没有收录的方案保持原样。
+	config = load(t, "patch:\n  speller/algebra:\n    __patch:\n      - wanxiang_algebra:/base/乱序17\n", "")
+	if name, ok := config.Rule("base/", names); ok || config.SetRule("base/", names, "全拼") == nil {
+		t.Fatal(name)
 	}
 }
