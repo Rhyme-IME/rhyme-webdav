@@ -123,7 +123,7 @@ App 在打开时自动同步，也可以点按“立即同步”。只使用键�
 - 合并在鼠须管内部进行，不能中途停止，所以只在打字停顿 3 秒后开始，通常不到 2 秒。一直在打字时推迟到下次同步。
 - 密码保存在登录钥匙串中。设置和日志在 `~/Library/Application Support/rime-sync`。
 - 剪贴板每 0.5 秒检查一次是否有变化，没有变化时不读取内容。
-- 卸载时先关闭“登录时打开”并退出程序，再运行 `~/Library/Application\ Support/rime-sync/rime-sync uninstall`，之后可以删除该目录和 `RimeSync.app`。
+- 卸载时先退出程序，再运行 `~/Library/Application\ Support/rime-sync/rime-sync uninstall`，之后可以删除该目录和 `RimeSync.app`。
 
 ## 开发
 

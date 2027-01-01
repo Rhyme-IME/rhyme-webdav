@@ -11,7 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 登录时自动启动不打开窗口。
         let event = NSAppleEventManager.shared().currentAppleEvent
-        let isLogin = event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+        let isLogin = CommandLine.arguments.contains(LoginItem.argument)
+            || event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
         NSApp.mainMenu = mainMenu()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "arrow.triangle.2.circlepath", accessibilityDescription: "Rime 同步")
@@ -24,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } catch {
             store.notice = Notice(message: "无法安装同步程序：\(error.localizedDescription)", isError: true)
         }
+        try? LoginItem.refreshPath()
         Task { await store.start() }
         if !isLogin { showWindow() }
     }

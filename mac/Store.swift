@@ -22,7 +22,7 @@ final class Store {
     private(set) var isBusy = false
     /// 正在进行的步骤，为空时没有在同步。
     private(set) var step = ""
-    private(set) var startsAtLogin = SMAppService.mainApp.status == .enabled
+    private(set) var startsAtLogin = LoginItem.isEnabled
     var notice: Notice?
 
     // 表单内容。定时刷新时不覆盖正在填写的内容。
@@ -67,7 +67,7 @@ final class Store {
     }
 
     func refresh(fillsForm: Bool = false) async {
-        startsAtLogin = SMAppService.mainApp.status == .enabled
+        startsAtLogin = LoginItem.isEnabled
         do {
             let latest = try await Engine.status()
             if fillsForm {
@@ -129,12 +129,15 @@ final class Store {
 
     func setStartsAtLogin(_ isOn: Bool) {
         do {
-            if isOn { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            try LoginItem.set(isOn)
+            if LoginItem.isBlocked {
+                notice = Notice(message: "已在系统设置的“登录项与扩展”中停用，需要在那里重新允许。", isError: true)
+                SMAppService.openSystemSettingsLoginItems()
+            }
         } catch {
             notice = Notice(message: "无法修改登录时打开：\(error.localizedDescription)", isError: true)
         }
-        if SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
-        startsAtLogin = SMAppService.mainApp.status == .enabled
+        startsAtLogin = LoginItem.isEnabled
     }
 
     func open(_ path: String) {

@@ -22,9 +22,24 @@ func homePath() (string, error) {
 
 // cleanUp 删除卸载时系统中剩余的内容。
 func cleanUp() error {
+	if err := removeAutostart(); err != nil {
+		return fmt.Errorf("删除登录时打开：%w", err)
+	}
 	output, err := exec.Command("/usr/bin/security", "delete-generic-password", "-a", keychainAccount, "-s", keychainService).CombinedOutput()
 	if err != nil && !isMissing(err) {
 		return fmt.Errorf("删除钥匙串中的密码：%w %s", err, strings.TrimSpace(string(output)))
+	}
+	return nil
+}
+
+// removeAutostart 删除菜单栏程序写入的启动项，名称与 mac/LoginItem.swift 一致。
+func removeAutostart() error {
+	path, err := taskPath()
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(filepath.Join(filepath.Dir(path), "dev.sor85.rime-sync.app.plist")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
 	return nil
 }

@@ -31,6 +31,7 @@ Rime 个人词库和万象设置同步：WebDAV 服务端，以及 Windows 小�
 - 鼠须管只接受通知，不返回结果。合并完成以全部快照重新导出为准，部署完成以 `user.yaml` 的 `last_build_time` 为准。
 - librime 只合并本机已有的词库，所以 Mac 首次同步前会为其他设备已有的万象词库建立空目录，见 `squirrel.prepare`。
 - macOS 的密码通过系统的 `security` 读写。临时签名每次构建都会变，直接调用钥匙串接口会在更新后反复询问授权。
+- macOS 的“登录时打开”由 `mac/LoginItem.swift` 写入 LaunchAgents，不用 `SMAppService.mainApp`：临时签名的程序注册时会报 Operation not permitted。
 - 词频合并只由 librime 完成。只有网页界面会解析词库，仅用于显示，见 `internal/server/entries.go`。
 - 合并期间用户一打字就结束 `WeaselDeployer`，再通知小狼毫退出维护状态。中断后不上传，本机快照可能不完整。
 - 合并成功后建立一个预热会话并保留，见 `openWarmSession`。不要结束它，否则词库会被释放；也不要改用小狼毫自然分配的编号，否则会被其他程序误用。
