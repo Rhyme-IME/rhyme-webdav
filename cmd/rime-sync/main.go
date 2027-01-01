@@ -1,4 +1,6 @@
-// rime-sync 是桌面程序和计划任务共用的同步引擎，让小狼毫通过 WebDAV 与其他设备同步个人词库。
+//go:build windows || darwin
+
+// rime-sync 是桌面程序和定时任务共用的同步引擎，让小狼毫和鼠须管通过 WebDAV 与其他设备同步个人词库和万象设置。
 //
 // 每个命令在标准输出中逐行写 JSON，由桌面程序读取。
 package main
@@ -17,9 +19,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"golang.org/x/sys/windows"
-	"golang.org/x/sys/windows/registry"
-
 	"github.com/Sor85/rime-webdav/internal/mirror"
 	"github.com/Sor85/rime-webdav/internal/rime"
 )
@@ -30,11 +29,11 @@ const usage = `用法：rime-sync <命令>
   configure     从标准输入读取 JSON 设置，测试连接后保存
   rename        从标准输入读取 JSON，修改本机名称
   sync          立即同步
-  schedule on   创建每小时同步一次的计划任务
-  schedule off  删除计划任务
+  schedule on   创建每小时同步一次的定时任务
+  schedule off  删除定时任务
   clipboard on|off  打开或关闭剪贴板同步
   clipboard run     持续同步剪贴板，由桌面程序运行
-  uninstall     删除计划任务、开机自启和保存的账号，不影响词库`
+  uninstall     删除定时任务、开机自启和保存的账号，不影响词库`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -44,11 +43,10 @@ func main() {
 }
 
 func run(arguments []string) error {
-	local, err := os.UserCacheDir()
+	home, err := homePath()
 	if err != nil {
 		return err
 	}
-	home := filepath.Join(local, "rime-sync")
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return err
 	}
@@ -80,6 +78,19 @@ func run(arguments []string) error {
 	}
 }
 
+// frontend 是本机安装的输入法。
+type frontend interface {
+	// dataDir 是 Rime 的用户目录。
+	dataDir() string
+	// sync 执行“用户资料同步”，返回时词库已经合并并导出。
+	sync(timeout time.Duration) error
+	// deploy 重新部署，让修改后的设置生效。
+	deploy(timeout time.Duration) error
+}
+
+// errInterrupted 表示用户正在打字，操作留到下次。
+var errInterrupted = errors.New("检测到打字，已中断合并")
+
 func emit(value any) error { return json.NewEncoder(os.Stdout).Encode(value) }
 
 func stage(name string) { emit(map[string]string{"stage": name}) }
@@ -105,13 +116,15 @@ type status struct {
 	ClipboardLog string `json:"clipboardLog"`
 }
 
-// outcome 是一次同步的结果。计划任务在后台运行，桌面程序只能从文件得知结果。
+// outcome 是一次同步的结果。定时任务在后台运行，桌面程序只能从文件得知结果。
 type outcome struct {
 	Time       time.Time `json:"time"`
 	Result     string    `json:"result"`
 	Message    string    `json:"message"`
 	Downloaded int       `json:"downloaded"`
 	Uploaded   int       `json:"uploaded"`
+	// Settings 是从其他设备更新的设置项数。
+	Settings int `json:"settings"`
 }
 
 const (
@@ -122,11 +135,11 @@ const (
 
 func readStatus(home string) status {
 	value := status{Username: "rime", Directory: "Rime/sync", Scheduled: hasTask(), Log: logPath(home), ClipboardLog: clipboardLogPath(home)}
-	if weasel, err := findWeasel(); err != nil {
+	if engine, err := findFrontend(); err != nil {
 		value.Problem = err.Error()
 	} else {
-		value.UserDir = weasel.userDir
-		if installation, err := rime.ReadInstallation(weasel.userDir); err != nil {
+		value.UserDir = engine.dataDir()
+		if installation, err := rime.ReadInstallation(engine.dataDir()); err != nil {
 			value.Problem = err.Error()
 		} else {
 			value.Device, value.SyncDir = installation.ID, installation.SyncDir
@@ -166,7 +179,7 @@ var errBusy = errors.New("另一次同步正在进行")
 
 // recorded 执行同步，并把结果写入日志和状态文件。
 func recorded(home string) error {
-	release, err := lock()
+	release, err := lock(home)
 	if err != nil {
 		return err
 	}
@@ -189,7 +202,7 @@ func recorded(home string) error {
 		slog.Error("同步失败", "错误", err)
 		result.Result, result.Message = resultFailed, err.Error()
 	default:
-		slog.Info("同步完成", "下载", result.Downloaded, "上传", result.Uploaded)
+		slog.Info("同步完成", "下载", result.Downloaded, "上传", result.Uploaded, "设置", result.Settings)
 		result.Result = resultDone
 	}
 	data, encodeErr := json.Marshal(result)
@@ -211,11 +224,11 @@ func synchronize(home string) (outcome, error) {
 	if err != nil {
 		return result, err
 	}
-	weasel, err := findWeasel()
+	engine, err := findFrontend()
 	if err != nil {
 		return result, err
 	}
-	sync, err := newMirror(home, config, weasel)
+	sync, err := newMirror(home, config, engine)
 	if err != nil {
 		return result, err
 	}
@@ -229,18 +242,26 @@ func synchronize(home string) (outcome, error) {
 	if err := refreshName(ctx, home, sync); err != nil {
 		slog.Warn("没有更新本机名称", "错误", err)
 	}
-	if err := weasel.sync(5 * time.Minute); err != nil {
+	if err := engine.sync(5 * time.Minute); err != nil {
 		return result, fmt.Errorf("合并词库：%w", err)
 	}
 	stage("upload")
 	if result.Uploaded, err = sync.Push(ctx); err != nil {
 		return result, fmt.Errorf("上传词库：%w", err)
 	}
+	// 合并词库时输入法会结束所有会话，状态面板中的开关这时才全部写入 user.yaml，所以设置放在最后同步。
+	stage("settings")
+	result.Settings, err = syncSettings(ctx, home, engine, sync)
+	if errors.Is(err, errInterrupted) {
+		slog.Info("一直在打字，设置留到下次更新")
+	} else if err != nil {
+		return result, fmt.Errorf("同步设置：%w", err)
+	}
 	return result, nil
 }
 
-func newMirror(home string, config config, weasel weasel) (*mirror.Mirror, error) {
-	installation, err := rime.ReadInstallation(weasel.userDir)
+func newMirror(home string, config config, engine frontend) (*mirror.Mirror, error) {
+	installation, err := rime.ReadInstallation(engine.dataDir())
 	if err != nil {
 		return nil, err
 	}
@@ -282,11 +303,11 @@ func configure(home string, input io.Reader) error {
 		}
 		next.password = previous.password
 	}
-	weasel, err := findWeasel()
+	engine, err := findFrontend()
 	if err != nil {
 		return err
 	}
-	sync, err := newMirror(home, next, weasel)
+	sync, err := newMirror(home, next, engine)
 	if err != nil {
 		return err
 	}
@@ -326,11 +347,11 @@ func rename(home string, input io.Reader) error {
 	if err != nil {
 		return err
 	}
-	weasel, err := findWeasel()
+	engine, err := findFrontend()
 	if err != nil {
 		return err
 	}
-	sync, err := newMirror(home, config, weasel)
+	sync, err := newMirror(home, config, engine)
 	if err != nil {
 		return err
 	}
@@ -346,43 +367,13 @@ func uninstall(home string) error {
 	if err := removeTask(); err != nil {
 		return err
 	}
-	if err := removeAutostart(); err != nil {
-		return fmt.Errorf("删除开机自启：%w", err)
+	if err := cleanUp(); err != nil {
+		return err
 	}
-	for _, name := range []string{"config.json", "state.json", "last.json", "name.txt", "clipboard.json", "sync.log", "sync.log.old", "clipboard.log", "clipboard.log.old"} {
+	for _, name := range []string{"config.json", "state.json", "settings.json", "last.json", "name.txt", "clipboard.json", "sync.log", "sync.log.old", "clipboard.log", "clipboard.log.old"} {
 		if err := os.Remove(filepath.Join(home, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}
 	return nil
-}
-
-// removeAutostart 删除桌面程序写入的启动项，名称与 desktop/Autostart.cs 一致。
-func removeAutostart() error {
-	key, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Run`, registry.SET_VALUE)
-	if err == nil {
-		defer key.Close()
-		err = key.DeleteValue("RimeSync")
-	}
-	if errors.Is(err, registry.ErrNotExist) {
-		return nil
-	}
-	return err
-}
-
-// lock 避免手动同步与计划任务同时运行。
-func lock() (func(), error) {
-	name, err := windows.UTF16PtrFromString(`Local\rime-sync`)
-	if err != nil {
-		return nil, err
-	}
-	handle, err := windows.CreateMutex(nil, false, name)
-	if errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
-		windows.CloseHandle(handle)
-		return nil, errBusy
-	}
-	if err != nil {
-		return nil, err
-	}
-	return func() { windows.CloseHandle(handle) }, nil
 }

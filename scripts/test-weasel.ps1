@@ -108,6 +108,21 @@ try {
   foreach ($i in 1..30) { Start-Sleep 2; if ((Select-String $log -SimpleMatch -Pattern '同步完成' -Encoding utf8).Count -gt $before) { break } }
   if ((Select-String $log -SimpleMatch -Pattern '同步完成' -Encoding utf8).Count -le $before) { Get-Content $log; throw '计划任务没有完成同步' }
 
+  # 万象设置：只放一份精简的方案，不加入方案列表，验证读写设置和重新部署。
+  [IO.File]::WriteAllText("$user\wanxiang.schema.yaml", "schema:`n  schema_id: wanxiang`ntranslator:`n  contextual_suggestions: false`nspeller:`n  algebra:`n    __patch:`n      - wanxiang_algebra:/base/全拼`n")
+  [IO.File]::WriteAllText("$user\wanxiang.custom.yaml", "patch:`r`n  # 保留的注释`r`n  translator/contextual_suggestions: false`r`n")
+  & $engine sync | Out-Default
+  $settingsFile = "$work\data\files\Rime\sync\$id\wanxiang-settings.json"
+  if (-not (Test-Path $settingsFile)) { Get-Content -Encoding utf8 $log; throw '没有上传万象设置' }
+  [IO.File]::WriteAllText("$phone\wanxiang-settings.json",
+    '{"version":1,"items":{"emoji":{"value":"true","time":1000},"contextual_suggestions":{"value":"true","time":1000},"fuzzy/z_zh":{"value":"true","time":1000}}}')
+  $result = & $engine sync | Select-Object -Last 1 | ConvertFrom-Json
+  if ($result.settings -ne 3) { Get-Content -Encoding utf8 $log; throw "应更新 3 项设置，实际为 $($result.settings)" }
+  $custom = [IO.File]::ReadAllText("$user\wanxiang.custom.yaml")
+  if ($custom -notmatch '# 保留的注释' -or $custom -notmatch 'contextual_suggestions: true' -or $custom -notmatch '模糊音_z_zh') { $custom; throw '万象设置没有正确写入' }
+  if (-not (Select-String -Quiet "$user\user.yaml" -Pattern 'emoji: true')) { Get-Content "$user\user.yaml"; throw '状态面板的开关没有写入，或被小狼毫覆盖' }
+  if ((& $engine sync | Select-Object -Last 1 | ConvertFrom-Json).settings -ne 0) { throw '没有变化时不应再次更新设置' }
+
   # 修改本机名称后，服务器上的设备目录中应有同样的名称。
   (Find 'DeviceCard').GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
   Start-Sleep 1

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -48,6 +49,33 @@ func findWeasel() (weasel, error) {
 	return result, nil
 }
 
+func findFrontend() (frontend, error) {
+	found, err := findWeasel()
+	if err != nil {
+		return nil, err
+	}
+	return found, nil
+}
+
+func (w weasel) dataDir() string { return w.userDir }
+
+// deploy 重新部署并等待完成，随后重新预热。
+func (w weasel) deploy(timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	command := exec.CommandContext(ctx, w.deployer, "/deploy")
+	command.Dir = filepath.Dir(w.deployer)
+	if err := command.Run(); err != nil {
+		if ctx.Err() != nil {
+			w.recover()
+			return errors.New("小狼毫没有在规定时间内完成部署")
+		}
+		return fmt.Errorf("小狼毫部署失败，可能正在执行另一项部署：%w", err)
+	}
+	w.warmUp()
+	return nil
+}
+
 func readRegistry(root registry.Key, path, name string, view uint32) string {
 	key, err := registry.OpenKey(root, path, registry.QUERY_VALUE|view)
 	if err != nil {
@@ -60,9 +88,6 @@ func readRegistry(root registry.Key, path, name string, view uint32) string {
 	}
 	return value
 }
-
-// errInterrupted 表示用户开始打字，合并已中断。
-var errInterrupted = errors.New("检测到打字，已中断合并")
 
 // sync 执行小狼毫的“用户资料同步”，用户开始打字时立即中断。
 //

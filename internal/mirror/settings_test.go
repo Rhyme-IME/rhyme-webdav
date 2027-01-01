@@ -1,0 +1,89 @@
+package mirror
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"path/filepath"
+	"testing"
+
+	"github.com/Sor85/rime-webdav/internal/settings"
+)
+
+// syncSettings 同步一次，并像真实设备一样把修改写回 local。
+func (m *Mirror) syncSettings(t *testing.T, step string, local settings.Values, primary bool, want int) {
+	t.Helper()
+	got, err := m.SyncSettings(context.Background(), filepath.Join(filepath.Dir(m.StatePath), "settings.json"), local, primary,
+		func(changes settings.Values) error { maps.Copy(local, changes); return nil })
+	if err != nil || got != want {
+		t.Fatalf("%s：修改了 %d 项，应为 %d，错误：%v", step, got, want, err)
+	}
+}
+
+func Test设置在设备之间双向同步(t *testing.T) {
+	address := start(t)
+	pc, mac := device(t, address, "windows"), device(t, address, "mac")
+	pcValues := settings.Values{"english": "false", "slash_commit": "true"}
+	macValues := settings.Values{"english": "true", "slash_commit": "false"}
+
+	mac.syncSettings(t, "Mac 先同步", macValues, false, 0)
+	pc.syncSettings(t, "电脑首次同步", pcValues, true, 0)
+	mac.syncSettings(t, "取得电脑的设置", macValues, false, 2)
+	if !maps.Equal(pcValues, macValues) {
+		t.Fatal(pcValues, macValues)
+	}
+	macValues["english"] = "true"
+	mac.syncSettings(t, "在 Mac 上修改", macValues, false, 0)
+	pc.syncSettings(t, "电脑跟随", pcValues, true, 1)
+	pc.syncSettings(t, "没有变化", pcValues, true, 0)
+	if pcValues["english"] != "true" || pcValues["slash_commit"] != "true" {
+		t.Fatal(pcValues)
+	}
+	expect(t, "设置不是词库，不应下载", 0, pc.Pull)
+}
+
+func Test写入失败时下次重试(t *testing.T) {
+	address := start(t)
+	pc, mac := device(t, address, "windows"), device(t, address, "mac")
+	pc.syncSettings(t, "电脑", settings.Values{"emoji": "true"}, true, 0)
+	values := settings.Values{"emoji": "false"}
+	failure := errors.New("部署失败")
+	_, err := mac.SyncSettings(context.Background(), filepath.Join(filepath.Dir(mac.StatePath), "settings.json"), values, false,
+		func(settings.Values) error { return failure })
+	if !errors.Is(err, failure) {
+		t.Fatal(err)
+	}
+	mac.syncSettings(t, "重试", values, false, 1)
+	if values["emoji"] != "true" {
+		t.Fatal(values)
+	}
+}
+
+func Test跳过损坏和版本较新的设置(t *testing.T) {
+	address := start(t)
+	pc, mac := device(t, address, "windows"), device(t, address, "mac")
+	ctx := context.Background()
+	for id, text := range map[string]string{"broken": "{", "future": `{"version":2,"items":{"emoji":{"value":"true","time":9}}}`} {
+		other := device(t, address, id)
+		if err := other.makeOwnDirectory(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := other.Client.Upload(ctx, other.remotePath(id, settingsFile), []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pc.syncSettings(t, "电脑", settings.Values{"emoji": "false"}, true, 0)
+	mac.syncSettings(t, "Mac", settings.Values{"emoji": "true"}, false, 1)
+}
+
+func Test暂时无法识别的设置仍保留在服务器上(t *testing.T) {
+	address := start(t)
+	pc, mac := device(t, address, "windows"), device(t, address, "mac")
+	pc.syncSettings(t, "电脑", settings.Values{"emoji": "true", "english": "false"}, true, 0)
+	pc.syncSettings(t, "英文候选的写法无法识别", settings.Values{"emoji": "true"}, true, 0)
+	values := settings.Values{"emoji": "true", "english": "true"}
+	mac.syncSettings(t, "Mac 仍能取得", values, false, 1)
+	if values["english"] != "false" {
+		t.Fatal(values)
+	}
+}

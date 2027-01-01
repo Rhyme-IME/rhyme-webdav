@@ -125,7 +125,7 @@ public partial class MainWindow
         switch (last.Result)
         {
             case "done":
-                SetState(SymbolRegular.CheckmarkCircle24, "同步完成", $"{time}\n下载 {last.Downloaded} 个词库，上传 {last.Uploaded} 个词库");
+                SetState(SymbolRegular.CheckmarkCircle24, "同步完成", $"{time}\n下载 {last.Downloaded} 个词库，上传 {last.Uploaded} 个词库" + (last.Settings > 0 ? $"，更新 {last.Settings} 项设置" : ""));
                 break;
             case "interrupted":
                 SetState(SymbolRegular.PauseCircle24, "同步已中断", $"{time}\n检测到打字，下次同步会重新合并");
@@ -156,6 +156,8 @@ public partial class MainWindow
                 "wait" => "等待打字停顿",
                 "merge" => "小狼毫正在合并词库",
                 "upload" => "正在上传本机词库",
+                "settings" => "正在同步万象设置",
+                "deploy" => "小狼毫正在重新部署",
                 _ => "",
             }));
         }

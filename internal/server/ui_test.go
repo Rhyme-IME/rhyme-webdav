@@ -134,6 +134,11 @@ func Test网页内容(t *testing.T) {
 	if _, after := open(t, client, server); len(after.Events) != len(got.Events) || len(after.Devices) != 2 {
 		t.Fatalf("剪贴板不应显示在网页中：%+v", after)
 	}
+	expect(t, 201, "PUT", server.URL+"/Rime/sync/windows/wanxiang-settings.json", "{}")
+	expect(t, 200, "GET", server.URL+"/Rime/sync/windows/wanxiang-settings.json", "")
+	if _, after := open(t, client, server); len(after.Events) != len(got.Events)+1 || after.Events[0].Kind != "upload" || len(after.Devices) != 2 {
+		t.Fatalf("设置只应记录上传：%+v", after)
+	}
 	for range maxEvents + 5 {
 		expect(t, 204, "PUT", server.URL+"/Rime/sync/windows/note.txt", "2")
 	}

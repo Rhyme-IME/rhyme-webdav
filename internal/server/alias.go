@@ -15,6 +15,8 @@ import (
 const (
 	// DeviceNameFile 保存用户设置的设备名称，位于设备目录中。电脑端通过 WebDAV 读写同一个文件。
 	DeviceNameFile = "device-name.txt"
+	// SettingsFile 保存设备的万象设置，位于设备目录中，由各设备的同步程序读写。
+	SettingsFile   = "wanxiang-settings.json"
 	maxAliasLength = 40
 )
 

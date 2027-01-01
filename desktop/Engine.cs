@@ -20,6 +20,8 @@ public sealed class Outcome
     public string Message { get; set; } = "";
     public int Downloaded { get; set; }
     public int Uploaded { get; set; }
+    /// <summary>从其他设备更新的设置项数。</summary>
+    public int Settings { get; set; }
 }
 
 public sealed class Status

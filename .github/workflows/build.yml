@@ -59,8 +59,25 @@ jobs:
           name: rime-sync-windows
           path: dist/RimeSync.exe
 
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./... && go test ./...
+      - run: scripts/build-mac.sh
+      # 压缩包保留可执行权限和签名，直接上传目录会丢失。
+      - run: ditto -c -k --keepParent dist/RimeSync.app dist/RimeSync-mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rime-sync-mac
+          path: dist/RimeSync-mac.zip
+
   image:
-    needs: [test, windows]
+    needs: [test, windows, mac]
     runs-on: ubuntu-latest
     permissions:
       contents: read

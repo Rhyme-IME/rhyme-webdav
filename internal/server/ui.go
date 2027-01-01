@@ -210,6 +210,8 @@ func (u *ui) record(r *http.Request, status int) {
 	switch {
 	case path.Base(r.URL.Path) == DeviceNameFile && status < http.StatusBadRequest:
 		// 电脑端每次同步都会读取设备名称，记录下来会淹没词库的活动。
+	case path.Base(r.URL.Path) == SettingsFile && r.Method == http.MethodGet && status < http.StatusBadRequest:
+		// 每次同步都会读取所有设备的设置，只记录修改。
 	case isClipboard(r) && status < http.StatusBadRequest:
 		// 客户端会不断检查剪贴板。
 	case status == http.StatusUnauthorized:
