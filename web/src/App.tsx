@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react"
 import { IconAlertTriangle, IconLogout } from "@tabler/icons-react"
 
 import { Activities } from "@/components/activities"
+import { Backups } from "@/components/backups"
 import { Devices } from "@/components/devices"
 import { LoginForm } from "@/components/login-form"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -79,6 +80,7 @@ export default function App() {
           {status ? (
             <>
               <Devices status={status} onChange={refresh} />
+              <Backups backups={status.backups} onChange={refresh} />
               <Activities events={status.events} devices={status.devices} />
             </>
           ) : (

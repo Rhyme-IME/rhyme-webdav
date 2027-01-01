@@ -1,4 +1,4 @@
-// server 是 WebDAV 服务，带只读的网页界面。
+// server 是 WebDAV 服务，带网页界面。
 package main
 
 import (
@@ -47,6 +47,7 @@ func serve(address string) error {
 	defer handler.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go handler.RunBackups(ctx)
 	httpServer := &http.Server{
 		Addr: address, Handler: handler,
 		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Minute,

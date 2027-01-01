@@ -1,13 +1,15 @@
-import { IconAdjustmentsHorizontal, IconAlertTriangle, IconBook2, IconDevices } from "@tabler/icons-react"
+import { IconAdjustmentsHorizontal, IconAlertTriangle, IconBook2, IconDevices, IconTrash } from "@tabler/icons-react"
 
+import { Confirm } from "@/components/confirm"
 import { Dictionary } from "@/components/dictionary"
 import { RenameDevice } from "@/components/rename-device"
 import { Settings } from "@/components/settings"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item"
-import { dictionaryTitle, formatSize, formatTime, type Status } from "@/lib/api"
+import { deleteDevice, dictionaryTitle, formatSize, formatTime, type Status } from "@/lib/api"
 
 /** 客户端应填写的服务器地址，即去掉网页界面自身路径后的地址。 */
 const server = new URL("..", location.href).href.replace(/\/$/, "")
@@ -56,6 +58,18 @@ export function Devices({ status, onChange }: { status: Status; onChange: () => 
                   <div className="flex items-center gap-1">
                     <ItemTitle className="break-all">{device.alias || device.name}</ItemTitle>
                     <RenameDevice device={device} onChange={onChange} />
+                    <Confirm
+                      title={`删除“${device.alias || device.name}”？`}
+                      description="删除这台设备在服务器上的词库、设置和名称，删除前自动备份。其他设备已经合并的词不受影响。这台设备再次同步时会重新出现，不再使用时需要先在设备上关闭同步。"
+                      action="删除"
+                      destructive
+                      onConfirm={() => deleteDevice(device)}
+                      onChange={onChange}
+                    >
+                      <Button variant="ghost" size="icon-sm" aria-label={`删除 ${device.alias || device.name}`}>
+                        <IconTrash />
+                      </Button>
+                    </Confirm>
                   </div>
                   {device.alias && <ItemDescription className="break-all">设备 ID：{device.name}</ItemDescription>}
                   <ItemDescription>同步目录：{device.directory || "根目录"}</ItemDescription>

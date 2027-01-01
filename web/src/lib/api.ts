@@ -16,10 +16,26 @@ export type Activity = {
   remote: string
   status: number
 }
+export type Backup = {
+  id: string
+  time: string
+  kind: "manual" | "automatic" | "before-delete" | "before-restore"
+  size: number
+}
+export type Backups = {
+  automatic: boolean
+  /** 保留的份数。 */
+  keep: number
+  /** 最近一次自动备份失败的原因，没有失败时为空。 */
+  failure: string
+  /** 新的在前。 */
+  items: Backup[]
+}
 export type Status = {
   username: string
   devices: Device[]
   events: Activity[]
+  backups: Backups
 }
 
 export type EntryPage = {
@@ -50,23 +66,26 @@ export async function fetchEntries(form: Record<string, string>): Promise<EntryP
   return (await request("entries?" + new URLSearchParams(form))).json()
 }
 
-export async function rename(device: Device, alias: string) {
-  await request("rename", {
-    method: "POST",
-    body: JSON.stringify({ directory: device.directory, device: device.name, alias }),
-  })
+async function post(path: string, form?: object) {
+  await request(path, { method: "POST", body: form && JSON.stringify(form) })
 }
 
-export async function login(username: string, password: string) {
-  await request("login", {
-    method: "POST",
-    body: JSON.stringify({ username, password }),
-  })
-}
+export const rename = (device: Device, alias: string) =>
+  post("rename", { directory: device.directory, device: device.name, alias })
 
-export async function logout() {
-  await request("logout", { method: "POST" })
-}
+export const deleteDevice = (device: Device) => post("delete", { directory: device.directory, device: device.name })
+
+export const createBackup = () => post("backup")
+
+export const restoreBackup = (backup: Backup) => post("backup/restore", { id: backup.id })
+
+export const configureBackups = (automatic: boolean, keep: number) => post("backup/settings", { automatic, keep })
+
+export const backupUrl = (backup: Backup) => "api/backup/file?" + new URLSearchParams({ id: backup.id })
+
+export const login = (username: string, password: string) => post("login", { username, password })
+
+export const logout = () => post("logout")
 
 /** 万象拼音各词库的中文名，只用于显示，请求时仍用原名。 */
 const dictionaryTitles = new Map([

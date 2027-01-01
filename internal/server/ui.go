@@ -27,7 +27,7 @@ const (
 	maxEvents      = 30
 )
 
-// ui 是网页界面，除设备名称外只读。登录凭据只用于这些接口，不能用来访问 WebDAV。
+// ui 是网页界面，可以修改设备名称、删除设备和管理备份。登录凭据只用于这些接口，不能用来访问 WebDAV。
 type ui struct {
 	server *Handler
 	http   http.Handler
@@ -74,6 +74,11 @@ func newUI(server *Handler, files fs.FS) *ui {
 	mux.HandleFunc("POST "+uiPath+"api/login", u.login)
 	mux.HandleFunc("POST "+uiPath+"api/logout", u.logout)
 	mux.HandleFunc("POST "+uiPath+"api/rename", u.rename)
+	mux.HandleFunc("POST "+uiPath+"api/delete", u.signedInOnly(u.deleteDevice))
+	mux.HandleFunc("POST "+uiPath+"api/backup", u.signedInOnly(u.createBackup))
+	mux.HandleFunc("POST "+uiPath+"api/backup/restore", u.signedInOnly(u.restoreBackup))
+	mux.HandleFunc("POST "+uiPath+"api/backup/settings", u.signedInOnly(u.configureBackups))
+	mux.HandleFunc("GET "+uiPath+"api/backup/file", u.signedInOnly(u.downloadBackup))
 	mux.HandleFunc("GET "+uiPath+"api/status", u.status)
 	mux.HandleFunc("GET "+uiPath+"api/entries", u.entries)
 	mux.Handle("GET "+uiPath, http.StripPrefix(uiPath, static(files)))
@@ -152,6 +157,16 @@ func (u *ui) signedIn(r *http.Request) bool {
 	return time.Now().Before(u.sessions[cookie.Value])
 }
 
+func (u *ui) signedInOnly(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !u.signedIn(r) {
+			http.Error(w, "需要登录", http.StatusUnauthorized)
+			return
+		}
+		next(w, r)
+	}
+}
+
 func (u *ui) status(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if !u.signedIn(r) {
@@ -164,13 +179,19 @@ func (u *ui) status(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "读取词库列表失败", http.StatusInternalServerError)
 		return
 	}
+	backups, err := u.server.backups.status()
+	if err != nil {
+		slog.Error("读取备份列表失败", "error", err)
+		http.Error(w, "读取备份列表失败", http.StatusInternalServerError)
+		return
+	}
 	u.mu.Lock()
 	events := slices.Clone(u.events)
 	u.mu.Unlock()
 	slices.Reverse(events)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	json.NewEncoder(w).Encode(map[string]any{
-		"username": u.server.config.Username, "devices": devices, "events": events,
+		"username": u.server.config.Username, "devices": devices, "events": events, "backups": backups,
 	})
 }
 

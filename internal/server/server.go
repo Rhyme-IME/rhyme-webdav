@@ -47,6 +47,7 @@ type Handler struct {
 	ui     *ui
 	// clipboard 通知等待剪贴板更新的请求。
 	clipboard broadcast
+	backups   *backups
 }
 
 // New 准备数据目录并返回 HTTP 处理器。
@@ -81,6 +82,9 @@ func New(config Config) (_ *Handler, err error) {
 			FileSystem: webdav.Dir(filepath.Join(config.DataDir, filesDir)),
 			LockSystem: webdav.NewMemLS(),
 		},
+	}
+	if handler.backups, err = newBackups(handler); err != nil {
+		return nil, err
 	}
 	handler.ui = newUI(handler, config.UI)
 	return handler, nil
@@ -138,7 +142,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	case http.MethodOptions, http.MethodHead, "PROPFIND", "MKCOL":
 		h.dav.ServeHTTP(w, r)
 	default:
-		// 同步不需要删除和移动。不开放这些操作，客户端出错时也不会丢掉其他设备的词库。
+		// 同步不需要删除和移动。不开放这些操作，客户端出错时也不会丢掉其他设备的词库。删除设备只能在网页中进行。
 		w.Header().Set("Allow", "OPTIONS, GET, HEAD, PUT, PROPFIND, MKCOL")
 		http.Error(w, "不支持的操作", http.StatusMethodNotAllowed)
 	}
