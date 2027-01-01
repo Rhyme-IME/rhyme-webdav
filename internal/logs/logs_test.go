@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func write(t *testing.T, path string, log func(*slog.Logger)) {
@@ -26,7 +27,10 @@ func Test读取并合并日志(t *testing.T) {
 		t.Fatal("没有日志时", entries, err)
 	}
 	write(t, sync+".old", func(l *slog.Logger) { l.Info("较早的一条") })
+	time.Sleep(50 * time.Millisecond)
 	write(t, sync, func(l *slog.Logger) { l.Info("同步完成", "下载", 12, "设置", []string{"a b", "c"}) })
+	// 日志时间精确到毫秒，Windows 上连续写入的两条时间可能相同。
+	time.Sleep(50 * time.Millisecond)
 	write(t, clipboard, func(l *slog.Logger) { l.Warn("连接失败", "错误", errors.New("无法连接 \"a=b\"\n第二行")) })
 	// 写到一半的行和其他格式不影响显示。
 	if err := os.WriteFile(filepath.Join(directory, "x"), nil, 0o600); err != nil {
@@ -53,6 +57,29 @@ func Test读取并合并日志(t *testing.T) {
 	}
 	if entries, _ := Read(sources, 2); len(entries) != 2 || entries[0].Source != "clipboard" {
 		t.Error("数量限制应保留较新的", entries)
+	}
+}
+
+func Test时间相同时顺序固定(t *testing.T) {
+	directory := t.TempDir()
+	sources := map[string]string{}
+	for _, source := range []string{"sync", "clipboard"} {
+		sources[source] = filepath.Join(directory, source)
+		line := "time=2027-01-01T09:00:00.000Z level=INFO msg=" + source + "1\ntime=2027-01-01T09:00:00.000Z level=INFO msg=" + source + "2\n"
+		if err := os.WriteFile(sources[source], []byte(line), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 50 {
+		entries, err := Read(sources, 10)
+		if err != nil || len(entries) != 4 {
+			t.Fatal(entries, err)
+		}
+		for i, want := range []string{"sync2", "sync1", "clipboard2", "clipboard1"} {
+			if entries[i].Text != want {
+				t.Fatalf("第 %d 条是 %s，应为 %s", i, entries[i].Text, want)
+			}
+		}
 	}
 }
 

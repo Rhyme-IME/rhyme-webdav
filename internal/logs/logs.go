@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -25,7 +26,9 @@ type Entry struct {
 // Read 读取各来源的日志，从新到旧最多返回 limit 条。sources 是来源到文件路径的对应关系。
 func Read(sources map[string]string, limit int) ([]Entry, error) {
 	entries := []Entry{}
-	for source, path := range sources {
+	// 按固定顺序读取，否则时间相同的日志每次刷新时顺序都可能不同。
+	for _, source := range slices.Sorted(maps.Keys(sources)) {
+		path := sources[source]
 		// 日志过大时会换新文件，旧的一份以 .old 结尾。
 		for _, name := range []string{path + ".old", path} {
 			file, err := os.Open(name)
