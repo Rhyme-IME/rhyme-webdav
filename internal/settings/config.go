@@ -25,6 +25,8 @@ const (
 
 	algebraPath = "speller/algebra"
 	fuzzyPrefix = "wanxiang_algebra:/模糊音_"
+	contextPath = "user_predict/max_context_length"
+	mixedPath   = "wanxiang_mixedcode/tag"
 )
 
 // ErrNotInstalled 表示本机没有万象标准版，不需要同步设置。
@@ -149,6 +151,18 @@ var options = func() map[string]option {
 		"correction":             patchFlag("translator/enable_correction"),
 		"fallback_reorder":       patchFlag("user_predict/enable_fallback_reorder"),
 		"mixedcode_completion":   patchFlag("wanxiang_mixedcode/enable_completion"),
+		"mixedcode":              {readMixed, writeMixed, isFlag},
+		"max_context_length": {
+			read: func(c *Config) (string, bool) {
+				value, ok := c.lookup(contextPath)
+				if value == "" {
+					value = "8"
+				}
+				return value, ok
+			},
+			write: func(c *Config, value string) error { return c.setPatch(contextPath, value) },
+			valid: inRange(1, 30),
+		},
 		"english_spacing": {
 			read: func(c *Config) (string, bool) { return c.lookup("wanxiang_english/english_spacing") },
 			write: func(c *Config, value string) error {
@@ -158,7 +172,7 @@ var options = func() map[string]option {
 		},
 		"english":         {readEnglish, writeEnglish, isFlag},
 		"slash_commit":    {readSlash, writeSlash, isFlag},
-		"page_size":       {readPageSize, func(c *Config, value string) error { return c.setPatch("menu/page_size", value) }, isPageSize},
+		"page_size":       {readPageSize, func(c *Config, value string) error { return c.setPatch("menu/page_size", value) }, inRange(1, 10)},
 		"emoji":           savedFlag("emoji"),
 		"english_chinese": savedFlag("english_chinese"),
 		"charset_filter":  savedFlag("charset_filter"),
@@ -199,9 +213,11 @@ func oneOf(values ...string) func(string) bool {
 
 var isFlag = oneOf("true", "false")
 
-func isPageSize(value string) bool {
-	size, err := strconv.Atoi(value)
-	return err == nil && size >= 1 && size <= 10 && strconv.Itoa(size) == value
+func inRange(low, high int) func(string) bool {
+	return func(value string) bool {
+		number, err := strconv.Atoi(value)
+		return err == nil && number >= low && number <= high && strconv.Itoa(number) == value
+	}
 }
 
 // patchFlag 是写在方案里的开关，方案中没有写明时为关闭。
@@ -293,6 +309,19 @@ func writeEnglish(c *Config, value string) error {
 		return c.setPatch(path, "1")
 	}
 	return c.setPatch(path, "0")
+}
+
+// 翻译器只处理带有指定标签的输入，换成不存在的标签就不再提供候选。写成其他标签时不参与同步。
+func readMixed(c *Config) (string, bool) {
+	tag, ok := c.lookup(mixedPath)
+	return strconv.FormatBool(tag != "disabled"), ok && (tag == "" || tag == "abc" || tag == "disabled")
+}
+
+func writeMixed(c *Config, value string) error {
+	if value == "true" {
+		return c.setPatch(mixedPath, "abc")
+	}
+	return c.setPatch(mixedPath, "disabled")
 }
 
 // “/”不能作为编码的开头时，会直接上屏。

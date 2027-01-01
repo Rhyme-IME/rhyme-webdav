@@ -66,7 +66,7 @@ func Test读取默认设置(t *testing.T) {
 	got := load(t, "", "").Values()
 	want := Values{
 		"contextual_suggestions": "false", "completion": "true", "correction": "false", "fallback_reorder": "false",
-		"mixedcode_completion": "true", "english_spacing": "smart", "english": "true", "slash_commit": "false", "page_size": "6",
+		"mixedcode": "true", "mixedcode_completion": "true", "max_context_length": "8", "english_spacing": "smart", "english": "true", "slash_commit": "false", "page_size": "6",
 		"emoji": "false", "english_chinese": "false", "charset_filter": "false", "tone_display": "false",
 		"script": "s2s", "user_predict": "off",
 	}
@@ -124,6 +124,31 @@ func Test无法识别的写法不参与同步(t *testing.T) {
 	}
 	if _, err := load(t, "", "").Apply(Values{"page_size": "99"}); err == nil {
 		t.Error("应拒绝无效的取值")
+	}
+}
+
+func Test混合编码和上文长度(t *testing.T) {
+	custom := "patch:\n  user_predict/max_context_length: 12  # 上文\n  wanxiang_mixedcode/enable_completion: false\n"
+	config := load(t, custom, "")
+	if values := config.Values(); values["max_context_length"] != "12" || values["mixedcode"] != "true" {
+		t.Fatal(values)
+	}
+	files := apply(t, config, Values{"max_context_length": "6", "mixedcode": "false"})
+	want := "patch:\n  wanxiang_mixedcode/tag: disabled\n  user_predict/max_context_length: 6  # 上文\n  wanxiang_mixedcode/enable_completion: false\n"
+	if files[customFile] != want {
+		t.Fatalf("得到：\n%s\n应为：\n%s", files[customFile], want)
+	}
+	files = apply(t, load(t, want, ""), Values{"mixedcode": "true"})
+	if !strings.Contains(files[customFile], "wanxiang_mixedcode/tag: abc\n") {
+		t.Fatal(files[customFile])
+	}
+	if _, ok := load(t, "patch:\n  wanxiang_mixedcode/tag: mixed\n", "").Values()["mixedcode"]; ok {
+		t.Error("自定义的标签不应参与同步")
+	}
+	for _, value := range []string{"0", "31", "08", "true"} {
+		if Accepts("max_context_length", value) {
+			t.Errorf("应拒绝 %s", value)
+		}
 	}
 }
 
