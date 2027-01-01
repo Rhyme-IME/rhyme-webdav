@@ -3,6 +3,7 @@
 !go.sum
 !cmd/server/**
 !internal/**
+!settings/**
 !web/**
 web/node_modules
 web/dist

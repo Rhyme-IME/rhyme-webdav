@@ -11,6 +11,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/server ./cmd/server
 COPY internal ./internal
+COPY settings ./settings
 COPY web/embed.go ./web/
 COPY --from=web /web/dist ./web/dist
 ARG TARGETOS TARGETARCH
