@@ -125,10 +125,11 @@
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         <Label Content="同步文件夹" Target="{Binding ElementName=FolderBox}" />
                         <ui:TextBox x:Name="FolderBox" Margin="0,4,0,12" ClearButtonEnabled="False" IsReadOnly="True" />
-                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                            <ui:Button x:Name="FolderButton" Margin="0,0,8,0" Content="打开文件夹" Icon="{ui:SymbolIcon FolderOpen24}" Click="OnOpenFolder" />
-                            <ui:Button x:Name="LogButton" Content="打开日志" Icon="{ui:SymbolIcon DocumentText24}" Click="OnOpenLog" />
-                        </StackPanel>
+                        <WrapPanel HorizontalAlignment="Right">
+                            <ui:Button x:Name="FolderButton" Margin="0,0,8,8" Content="打开文件夹" Icon="{ui:SymbolIcon FolderOpen24}" Click="OnOpenFolder" />
+                            <ui:Button x:Name="LogButton" Margin="0,0,8,8" Content="打开日志" Icon="{ui:SymbolIcon DocumentText24}" Click="OnOpenLog" />
+                            <ui:Button x:Name="ClipboardLogButton" Margin="0,0,0,8" Content="剪贴板记录" Icon="{ui:SymbolIcon Clipboard24}" Click="OnOpenClipboardLog" />
+                        </WrapPanel>
                     </StackPanel>
                 </ui:CardExpander>
             </StackPanel>

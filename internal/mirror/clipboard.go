@@ -33,6 +33,8 @@ type Clipboard struct {
 	Remote []string
 	// StatePath 记录上次同步的内容摘要，不保存原文。关闭同步时应删除。
 	StatePath string
+	// Log 收到同步记录，不包含内容。为 nil 时不记录。
+	Log func(event string, err error)
 
 	version string
 }
@@ -74,6 +76,21 @@ func (c *Clipboard) Run(ctx context.Context, interval time.Duration, copied <-ch
 			timer.Reset(interval)
 		}
 	}
+	failure := ""
+	note := func(err error) {
+		// 断网时会不断重试，相同的错误只记一次。
+		switch {
+		case err == nil && failure != "":
+			c.log("连接已恢复", nil)
+		case err != nil && err.Error() != failure:
+			c.log("连接失败", err)
+		}
+		failure = ""
+		if err != nil {
+			failure = err.Error()
+		}
+		report(err)
+	}
 	// advance 上传本机的新内容，然后开始等待其他设备的。
 	advance := func() {
 		timer.Stop()
@@ -82,12 +99,13 @@ func (c *Clipboard) Run(ctx context.Context, interval time.Duration, copied <-ch
 			if ctx.Err() != nil {
 				return
 			}
-			report(err)
+			note(err)
 			if err != nil {
 				retry(err)
 				return
 			}
 			pending = nil
+			c.log("电脑 → 服务器：已上传", nil)
 		}
 		result := make(chan polled, 1)
 		pollCtx, stop := context.WithCancel(ctx)
@@ -113,6 +131,9 @@ func (c *Clipboard) Run(ctx context.Context, interval time.Duration, copied <-ch
 			switch {
 			case text == "" || len(text) > maxClipboardSize || !utf8.ValidString(text):
 				hasNew = false
+				if text != "" {
+					c.log("电脑 → 服务器：内容过长或无法识别，没有上传", nil)
+				}
 			case item.Initial && (!known || digest(text) == saved.Digest):
 				// 开启同步之前复制的内容不上传，没有变化的也不用再传。
 				hasNew = false
@@ -134,11 +155,15 @@ func (c *Clipboard) Run(ctx context.Context, interval time.Duration, copied <-ch
 			advance()
 		case result := <-polling:
 			polling = nil
+			if ctx.Err() != nil {
+				// 停止时请求被取消，不是连接失败。
+				return
+			}
 			previous := c.version
 			if result.err == nil {
 				result.err = c.accept(result, receive)
 			}
-			report(result.err)
+			note(result.err)
 			switch {
 			case result.err != nil:
 				retry(result.err)
@@ -149,6 +174,12 @@ func (c *Clipboard) Run(ctx context.Context, interval time.Duration, copied <-ch
 				advance()
 			}
 		}
+	}
+}
+
+func (c *Clipboard) log(event string, err error) {
+	if c.Log != nil {
+		c.Log(event, err)
 	}
 }
 
@@ -200,6 +231,7 @@ func (c *Clipboard) accept(result polled, receive func(string)) error {
 		if err := c.save(digest(text)); err != nil {
 			return err
 		}
+		c.log("服务器 → 电脑：已取回", nil)
 		receive(text)
 	}
 	c.version = result.version

@@ -151,7 +151,11 @@ try {
   [Windows.Forms.Clipboard]::SetDataObject($secret, $true)
   Start-Sleep 3
   if ([IO.File]::ReadAllText($clipboardFile) -match '密码') { throw '上传了标记为保密的内容' }
-  if (Select-String -Quiet "$env:LOCALAPPDATA\rime-sync\*.json", $log -Encoding utf8 -SimpleMatch -Pattern '来自') { throw '本机文件中留下了剪贴板内容' }
+  $clipboardLog = "$env:LOCALAPPDATA\rime-sync\clipboard.log"
+  foreach ($event in '电脑 → 服务器：已上传', '服务器 → 电脑：已写入剪贴板', '内容标记为保密，没有上传') {
+    if (-not (Select-String -Quiet $clipboardLog -Encoding utf8 -SimpleMatch -Pattern $event)) { Get-Content -Encoding utf8 $clipboardLog; throw "剪贴板记录缺少：$event" }
+  }
+  if (Select-String -Quiet "$env:LOCALAPPDATA\rime-sync\*.json", $log, $clipboardLog -Encoding utf8 -SimpleMatch -Pattern '来自', '不应上传') { throw '本机文件中留下了剪贴板内容' }
 
   # 关闭窗口后留在通知区域，再次双击程序时重新显示。
   function IsShown { $app.Refresh(); $app.MainWindowHandle -ne 0 }

@@ -101,6 +101,8 @@ type status struct {
 	Clipboard  bool     `json:"clipboard"`
 	Last       *outcome `json:"last"`
 	Log        string   `json:"log"`
+	// ClipboardLog 是剪贴板同步记录的位置。
+	ClipboardLog string `json:"clipboardLog"`
 }
 
 // outcome 是一次同步的结果。计划任务在后台运行，桌面程序只能从文件得知结果。
@@ -119,7 +121,7 @@ const (
 )
 
 func readStatus(home string) status {
-	value := status{Username: "rime", Directory: "Rime/sync", Scheduled: hasTask(), Log: logPath(home)}
+	value := status{Username: "rime", Directory: "Rime/sync", Scheduled: hasTask(), Log: logPath(home), ClipboardLog: clipboardLogPath(home)}
 	if weasel, err := findWeasel(); err != nil {
 		value.Problem = err.Error()
 	} else {
@@ -152,6 +154,14 @@ func namePath(home string) string { return filepath.Join(home, "name.txt") }
 
 func logPath(home string) string { return filepath.Join(home, "sync.log") }
 
+// openLog 打开日志用于追加，超过 1 MB 时先换一个新文件。
+func openLog(path string) (*os.File, error) {
+	if info, err := os.Stat(path); err == nil && info.Size() > 1<<20 {
+		os.Rename(path, path+".old")
+	}
+	return os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+}
+
 var errBusy = errors.New("另一次同步正在进行")
 
 // recorded 执行同步，并把结果写入日志和状态文件。
@@ -161,11 +171,7 @@ func recorded(home string) error {
 		return err
 	}
 	defer release()
-	path := logPath(home)
-	if info, err := os.Stat(path); err == nil && info.Size() > 1<<20 {
-		os.Rename(path, path+".old")
-	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	file, err := openLog(logPath(home))
 	if err != nil {
 		return err
 	}
@@ -343,7 +349,7 @@ func uninstall(home string) error {
 	if err := removeAutostart(); err != nil {
 		return fmt.Errorf("删除开机自启：%w", err)
 	}
-	for _, name := range []string{"config.json", "state.json", "last.json", "name.txt", "clipboard.json", "sync.log", "sync.log.old"} {
+	for _, name := range []string{"config.json", "state.json", "last.json", "name.txt", "clipboard.json", "sync.log", "sync.log.old", "clipboard.log", "clipboard.log.old"} {
 		if err := os.Remove(filepath.Join(home, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}

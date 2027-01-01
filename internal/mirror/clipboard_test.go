@@ -223,3 +223,48 @@ func Test剪贴板文件被删除后继续等待(t *testing.T) {
 	a.copied <- Copied{Text: "二"}
 	b.expect(t, "二")
 }
+
+func Test剪贴板同步记录(t *testing.T) {
+	address := start(t)
+	events := make(chan string, 100)
+	watch := func(address string) (chan Copied, func()) {
+		client, err := NewClient(address, user, password)
+		if err != nil {
+			t.Fatal(err)
+		}
+		copied, done := make(chan Copied), make(chan struct{})
+		clipboard := Clipboard{Client: client, Remote: []string{"sync"}, StatePath: statePath(t), Log: func(event string, err error) { events <- event }}
+		go func() {
+			defer close(done)
+			clipboard.Run(context.Background(), 20*time.Millisecond, copied, func(string) {}, func(error) {})
+		}()
+		return copied, func() { close(copied); <-done }
+	}
+	expect := func(want string) {
+		t.Helper()
+		select {
+		case got := <-events:
+			if got != want {
+				t.Fatalf("记录为 %q，应为 %q", got, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("没有记录 %q", want)
+		}
+	}
+	a, stopA := watch(address)
+	a <- Copied{Text: "内容"}
+	expect("电脑 → 服务器：已上传")
+	_, stopB := watch(address)
+	expect("服务器 → 电脑：已取回")
+	stopA()
+	stopB()
+	// 反复重试时相同的错误只记一次，停止时取消的请求不算失败。
+	c, stopC := watch("http://127.0.0.1:1")
+	c <- Copied{Text: "内容"}
+	expect("连接失败")
+	time.Sleep(200 * time.Millisecond)
+	stopC()
+	if len(events) != 0 {
+		t.Fatalf("多余的记录 %q", <-events)
+	}
+}

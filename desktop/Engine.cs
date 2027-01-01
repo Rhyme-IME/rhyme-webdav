@@ -39,6 +39,7 @@ public sealed class Status
     public bool Clipboard { get; set; }
     public Outcome? Last { get; set; }
     public string Log { get; set; } = "";
+    public string ClipboardLog { get; set; } = "";
 }
 
 /// <summary>调用同步引擎。引擎是独立的命令行程序，窗口关闭后计划任务仍能运行它。</summary>

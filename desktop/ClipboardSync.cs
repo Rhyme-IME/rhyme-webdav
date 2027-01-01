@@ -113,8 +113,20 @@ public sealed class ClipboardSync : IDisposable
 
     private async Task SendAsync(Process engine, bool initial)
     {
-        var text = await ReadAsync() ?? "";
-        if (text == "" && !initial || engine != process) return;
+        var (text, reason) = await ReadAsync();
+        // 启动时剪贴板里是什么都不需要上传，不用记录。
+        if (reason != "" && !initial) await RecordAsync(engine, reason);
+        if (text == "" && !initial) return;
+        await EnqueueAsync(engine, new { text, initial });
+    }
+
+    /// <summary>写入同步记录，不能包含剪贴板内容。</summary>
+    private Task RecordAsync(Process? engine, string @event) =>
+        engine == null ? Task.CompletedTask : EnqueueAsync(engine, new { @event });
+
+    private async Task EnqueueAsync(Process engine, object line)
+    {
+        if (engine != process) return;
         // 逐条写入，连续复制时不会交错。
         var previous = sending;
         sending = WriteLineAsync();
@@ -125,7 +137,7 @@ public sealed class ClipboardSync : IDisposable
             await previous;
             try
             {
-                await Engine.WriteLineAsync(engine, new { text, initial });
+                await Engine.WriteLineAsync(engine, line);
             }
             catch (Exception)
             {
@@ -135,22 +147,24 @@ public sealed class ClipboardSync : IDisposable
     }
 
     /// <summary>读取可以同步的文字。其他程序可能正占用剪贴板，需要重试。</summary>
-    private static async Task<string?> ReadAsync()
+    /// <returns>读不到时文字为空，并给出原因。</returns>
+    private static async Task<(string Text, string Reason)> ReadAsync()
     {
         for (var attempt = 0; attempt < 10; attempt++)
         {
             try
             {
-                if (!Clipboard.ContainsText() || IsConfidential()) return null;
+                if (!Clipboard.ContainsText()) return ("", "电脑 → 服务器：复制的内容不是文字，没有上传");
+                if (IsConfidential()) return ("", "电脑 → 服务器：内容标记为保密，没有上传");
                 var text = Clipboard.GetText();
-                return text.Length > MaxLength ? null : text;
+                return text.Length > MaxLength ? ("", "电脑 → 服务器：内容过长，没有上传") : (text, "");
             }
             catch (ExternalException)
             {
                 await Task.Delay(50);
             }
         }
-        return null;
+        return ("", "电脑 → 服务器：剪贴板被其他程序占用，没有读到");
     }
 
     private async Task WriteAsync(string text, int current)
@@ -161,6 +175,7 @@ public sealed class ClipboardSync : IDisposable
             {
                 Clipboard.SetDataObject(text.Replace("\n", "\r\n"), true);
                 ownSequence = GetClipboardSequenceNumber();
+                await RecordAsync(process, "服务器 → 电脑：已写入剪贴板");
                 return;
             }
             catch (ExternalException)
@@ -168,6 +183,7 @@ public sealed class ClipboardSync : IDisposable
                 await Task.Delay(50);
             }
         }
+        if (current == generation) await RecordAsync(process, "服务器 → 电脑：剪贴板被其他程序占用，没有写入");
     }
 
     /// <summary>密码管理器用这些格式要求剪贴板工具不记录内容。</summary>
