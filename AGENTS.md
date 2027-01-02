@@ -1,8 +1,8 @@
 # 韵 WebDAV（rhyme-webdav）
 
-Rime 个人词库和万象设置同步：WebDAV 服务端，以及各同步程序共用的 Go 公共包。手机端在 rhyme-ios 仓库，电脑上的输入法在 rhyme-mac 和 rhyme-windows，小狼毫和鼠须管的同步程序在 [Sor85/RimeSync](https://github.com/Sor85/RimeSync)。
+Rime 个人词库和万象设置同步：WebDAV 服务端，以及 rhyme-windows 使用的 Go 公共包。手机端在 rhyme-ios 仓库，电脑上的输入法在 rhyme-mac 和 rhyme-windows，都自带同步。
 
-`settings`、`logs`、`weasel`、`rime`、`typing`、`mirror` 都由 RimeSync 和 rhyme-windows 引用，修改导出的名称和签名会影响这两个仓库。它们引用的是已推送的提交，推送后要通知对方更新。
+`settings`、`logs`、`weasel`、`rime`、`typing`、`mirror` 由 rhyme-windows 引用，修改导出的名称和签名会影响它。它引用的是已推送的提交，推送后要更新那边的 `go.mod`。
 
 ## 目录
 
@@ -18,7 +18,7 @@ Rime 个人词库和万象设置同步：WebDAV 服务端，以及各同步程�
 
 ## 验证
 
-`go vet ./... && GOOS=windows go vet ./... && go test -race ./...`。`typing` 在 macOS 上使用 cgo，不能在其他系统上编译。网页在 `web` 中运行 `npm run lint && npm run build`。这里没有真实输入法的测试，改了 `weasel`、`mirror` 或 `settings` 后，要在 RimeSync 中更新引用，由它的 GitHub Actions 用真实的小狼毫验证。
+`go vet ./... && GOOS=windows go vet ./... && go test -race ./...`。网页在 `web` 中运行 `npm run lint && npm run build`。这里没有真实输入法的测试，改了 `weasel`、`mirror` 或 `settings` 后，要在 rhyme-windows 中更新引用并运行 `tests/sync.ps1`。
 
 ## 约定
 

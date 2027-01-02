@@ -1,4 +1,4 @@
-// Package logs 读取同步引擎写下的日志，供桌面程序显示。
+// Package logs 读取同步程序写下的日志，供界面显示。
 package logs
 
 import (

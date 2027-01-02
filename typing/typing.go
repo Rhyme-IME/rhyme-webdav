@@ -1,4 +1,4 @@
-//go:build windows || darwin
+//go:build windows
 
 // Package typing 判断用户是否正在打字，用来避开合并词库和部署的时机。不记录按了哪个键。
 package typing

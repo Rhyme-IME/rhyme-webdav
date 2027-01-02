@@ -5,8 +5,8 @@
 | 设备 | 同步程序 |
 | --- | --- |
 | iPhone | [rhyme-ios](https://github.com/Rhyme-IME/rhyme-ios)，自带同步 |
-| Windows、macOS 的韵输入法 | [rhyme-windows](https://github.com/Rhyme-IME/rhyme-windows)、[rhyme-mac](https://github.com/Rhyme-IME/rhyme-mac)，自带同步 |
-| Windows 小狼毫、macOS 鼠须管 | [RimeSync](https://github.com/Sor85/RimeSync) |
+| Windows | [rhyme-windows](https://github.com/Rhyme-IME/rhyme-windows)，自带同步 |
+| macOS | [rhyme-mac](https://github.com/Rhyme-IME/rhyme-mac)，自带同步 |
 
 ## 同步方式
 
@@ -14,7 +14,7 @@
 
 词库同步的内容是 `*.userdb.txt` 快照，包括自造词和词频。`*.custom.yaml` 不整份同步，只同步下面列出的万象设置。语法模型不同步，需要在各设备上分别安装。
 
-电脑上使用原版小狼毫或鼠须管即可，但各设备的方案和词典名必须相同。rhyme-ios 内置万象拼音标准版（Base）v18.4.3，词典名为 `wanxiang`，电脑上也需要使用标准版。增强版（Pro）和朙月拼音等其他方案的词库不能与它互通。
+各设备的方案和词典名必须相同。韵输入法都使用万象拼音标准版（Base），词典名为 `wanxiang`。增强版（Pro）和朙月拼音等其他方案的词库不能与它互通。
 
 ### 万象设置
 
@@ -27,13 +27,13 @@
 
 - 首次同步以第一个上传设置的设备为准，可以在网页中改选其他设备。所选设备首次同步时，用它的设置替换其他设备没有修改过的初始设置，用户改过的项仍以最后修改的为准。
 - 改选只影响首次同步，不改动已经同步过的设备。所选设备被删除后，改为其余设备中设置更新时间最早的一台。使用其他 WebDAV 服务时不能改选。
-- rhyme-ios、rhyme-mac 和 rhyme-windows 可以在“同步项”中选择本机同步哪些设置，默认全部同步。`RimeSync` 没有这项选择。
+- rhyme-ios、rhyme-mac 和 rhyme-windows 可以在“同步项”中选择本机同步哪些设置，默认全部同步。
 - “数字后量词优先”在万象中默认打开，所以电脑上只有在 `wanxiang.custom.yaml` 中写明 `user_predict/custom_classifiers` 后才参与同步，留空为关闭。
 - 关闭开关后，本机不再上传，也不接收其他设备的修改，已上传的内容保留在服务器上。
 - 外观、字体、图标、快捷键和其他 `*.custom.yaml` 内容不同步，文件中的注释保持不变。
 - 状态面板中的开关取自 `user.yaml`。用快捷键切换的开关不会被 Rime 保存，也就不会同步。
 - 用 `translator/+` 一类写法整段修改过的设置无法可靠改写，会自动跳过。
-- 每次更新前，原文件备份到程序数据目录的 `backup` 中，只保留最近一份。部署失败时自动恢复。
+- rhyme-windows 更新设置后部署失败时，自动恢复原来的文件。
 
 ## 部署服务端
 
@@ -113,10 +113,7 @@ App 在打开时自动同步，也可以点按“立即同步”。只使用键�
 
 ## 设置电脑
 
-- 使用小狼毫或鼠须管：按 [RimeSync](https://github.com/Sor85/RimeSync) 的说明安装同步程序。
-- 使用 [rhyme-windows](https://github.com/Rhyme-IME/rhyme-windows) 或 [rhyme-mac](https://github.com/Rhyme-IME/rhyme-mac)：输入法自带同步，在设置中填写。
-
-服务器、账号和同步目录与手机相同。首次使用时依次在电脑、手机、电脑上各同步一次，两端的词库就会一致。
+[rhyme-windows](https://github.com/Rhyme-IME/rhyme-windows) 和 [rhyme-mac](https://github.com/Rhyme-IME/rhyme-mac) 自带同步，在输入法设置的“同步”中填写，服务器、账号和同步目录与手机相同。首次使用时依次在电脑、手机、电脑上各同步一次，两端的词库就会一致。
 
 ## 开发
 

@@ -30,12 +30,9 @@ jobs:
         working-directory: web
       - run: test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...
 
-  # mirror、settings、weasel 等公共包由 RimeSync 和 rhyme-windows 引用，其中有只在 Windows 或 macOS 上编译的代码。
+  # mirror、settings、weasel 等公共包由 rhyme-windows 引用，其中有只在 Windows 上编译的代码。
   packages:
-    strategy:
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

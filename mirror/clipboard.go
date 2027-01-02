@@ -280,7 +280,7 @@ func (c *Clipboard) save(digest string) error {
 	return WriteFile(c.StatePath, data, 0o600)
 }
 
-// normalize 统一使用 \n 换行，写入 Windows 剪贴板时再由桌面程序换成 \r\n。
+// normalize 统一使用 \n 换行，写入 Windows 剪贴板时再由调用方换成 \r\n。
 func normalize(text string) string { return strings.ReplaceAll(text, "\r\n", "\n") }
 
 func digest(text string) string {
