@@ -67,6 +67,19 @@ func (d *Document) Get(path string) (string, bool) {
 	return scalar(node)
 }
 
+// IsCustom 判断补丁文件是否改过这一项，包括无法识别的写法。
+func (d *Document) IsCustom(path string) bool {
+	return child(d.patch, path) != nil || d.isOverlapped(path)
+}
+
+// SetClassifiers 打开或关闭数字后的量词优先。
+func (d *Document) SetClassifiers(isOn bool) error {
+	if isOn {
+		return d.Set(ClassifierPath, classifiers)
+	}
+	return d.Set(ClassifierPath, "")
+}
+
 // isOverlapped 判断是否用其他写法改过同一项，例如整段替换 translator，或 translator/+。
 func (d *Document) isOverlapped(path string) bool {
 	for i := 0; d.patch != nil && i < len(d.patch.Content); i += 2 {

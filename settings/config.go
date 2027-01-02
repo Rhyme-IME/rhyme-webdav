@@ -29,6 +29,12 @@ const (
 	mixedPath   = "wanxiang_mixedcode/tag"
 )
 
+// ClassifierPath 是数字后优先的量词列表，留空时关闭。
+const ClassifierPath = "user_predict/custom_classifiers"
+
+// 与 wanxiang.schema.yaml 中的列表一致。
+const classifiers = "个只名位口人头匹条群批伙多张把件台部块根颗粒滴片朵面扇顶栋座所辆艘架盏支枝杆双对副套打串束排阵堆叠摞扎杯瓶盒包份碗锅盆桶袋罐盘次场局回趟顿番遍声项宗桩款步招年月天周岁秒分刻代期届任夜季本册篇首句段卷幅节堂门帖字行米寸尺里斤两吨克升元角毛笔百千万亿"
+
 // ErrNotInstalled 表示本机没有万象标准版，不需要同步设置。
 var ErrNotInstalled = errors.New("没有安装万象拼音标准版")
 
@@ -93,6 +99,9 @@ func Accepts(key, value string) bool {
 	return ok && option.valid(value)
 }
 
+// Keys 返回全部可以同步的设置项，按名称排列。
+func Keys() []string { return slices.Sorted(maps.Keys(options)) }
+
 // Apply 修改设置，返回需要写入的文件。修改后重新读取一遍，结果不符时不返回任何文件。
 func (c *Config) Apply(changes Values) (map[string][]byte, error) {
 	before := c.text
@@ -141,6 +150,11 @@ var options = func() map[string]option {
 		"fallback_reorder":       patchFlag("user_predict/enable_fallback_reorder"),
 		"mixedcode_completion":   patchFlag("wanxiang_mixedcode/enable_completion"),
 		"mixedcode":              {readMixed, writeMixed, isFlag},
+		"number_classifiers": {
+			read:  readClassifiers,
+			write: func(c *Config, value string) error { return c.SetClassifiers(value == "true") },
+			valid: isFlag,
+		},
 		"max_context_length": {
 			read: func(c *Config) (string, bool) {
 				value, ok := c.Get(contextPath)
@@ -311,6 +325,15 @@ func writeMixed(c *Config, value string) error {
 		return c.Set(mixedPath, "abc")
 	}
 	return c.Set(mixedPath, "disabled")
+}
+
+// 万象默认打开，而各端的界面默认关闭。没有写明时不参与同步，否则首次同步会把其他设备的开关打开。
+func readClassifiers(c *Config) (string, bool) {
+	if !c.IsCustom(ClassifierPath) {
+		return "", false
+	}
+	value, ok := c.Get(ClassifierPath)
+	return strconv.FormatBool(value != ""), ok
 }
 
 // “/”不能作为编码的开头时，会直接上屏。

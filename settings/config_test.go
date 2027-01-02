@@ -249,3 +249,23 @@ func Test更换双拼方案(t *testing.T) {
 		t.Fatal(name)
 	}
 }
+
+func Test量词优先写明后才参与同步(t *testing.T) {
+	const key = "number_classifiers"
+	if value, ok := load(t, "", "").Values()[key]; ok {
+		t.Errorf("没有写明时不应参与，得到 %q", value)
+	}
+	for _, custom := range []string{"patch:\n  user_predict/custom_classifiers:\n    - 个只\n", "patch:\n  user_predict/custom_classifiers/+:\n    - 枚\n"} {
+		if value, ok := load(t, custom, "").Values()[key]; ok {
+			t.Errorf("手写的列表不应参与，得到 %q", value)
+		}
+	}
+	config := load(t, "patch:\n  user_predict/custom_classifiers: \"\"\n", "")
+	if config.Values()[key] != "false" {
+		t.Fatal(config.Values())
+	}
+	files := apply(t, config, Values{key: "true"})
+	if !strings.Contains(files[customFile], "个只名位口") || load(t, files[customFile], "").Values()[key] != "true" {
+		t.Fatal(files)
+	}
+}

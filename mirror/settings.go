@@ -38,6 +38,8 @@ type settingsState struct {
 // local 是本机现在的设置，apply 把其他设备的修改写入本机，没有修改时不调用。
 // statePath 记录上次同步的结果，用来判断用户改过哪些。首次同步以谁为准由服务器上的 primaryFile 决定。
 //
+// ExcludedSettings 中的项不上传，也不接收其他设备的修改，但保留同步状态，重新打开后其间的修改按本机的新修改处理。
+//
 // 先写入本机再保存状态和上传：写入失败时下次会重试，不会把没有生效的设置当成用户的修改。
 func (m *Mirror) SyncSettings(ctx context.Context, statePath string, local settings.Values, apply func(settings.Values) error) (int, error) {
 	if !IsSafeName(m.Device) {
@@ -53,13 +55,24 @@ func (m *Mirror) SyncSettings(ctx context.Context, statePath string, local setti
 	}
 	own := remote[m.Device]
 	target := m.Client.url(m.remotePath(m.Device), true).String()
-	merged, changes := settings.Merge(local, loadSettingsState(statePath, target), remote, m.Device, primary, time.Now().UnixMilli(), settings.Accepts)
+	state := loadSettingsState(statePath, target)
+	local = maps.Clone(local)
+	for _, key := range m.ExcludedSettings {
+		delete(local, key)
+	}
+	merged, changes := settings.Merge(local, state, remote, m.Device, primary, time.Now().UnixMilli(), settings.Accepts)
 	if len(changes) > 0 {
 		if err := apply(changes); err != nil {
 			return 0, err
 		}
 	}
-	data, err := json.Marshal(settingsState{Target: target, Items: merged})
+	saved := maps.Clone(merged)
+	for _, key := range m.ExcludedSettings {
+		if item, ok := state[key]; ok {
+			saved[key] = item
+		}
+	}
+	data, err := json.Marshal(settingsState{Target: target, Items: saved})
 	if err != nil {
 		return len(changes), err
 	}

@@ -35,6 +35,8 @@ type Mirror struct {
 	Device string
 	// StatePath 记录上次同步的状态，用来跳过没有变化的文件。
 	StatePath string
+	// ExcludedSettings 是本机不同步的万象设置，默认全部同步。
+	ExcludedSettings []string
 }
 
 type state struct {

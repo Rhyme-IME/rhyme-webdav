@@ -13,6 +13,7 @@ const titles = new Map([
   ["page_size", "每页候选数"],
   ["user_predict", "个人上下文调频"],
   ["max_context_length", "上文最大长度（字）"],
+  ["number_classifiers", "数字后量词优先"],
   ["contextual_suggestions", "语言模型调频"],
   ["fallback_reorder", "退格重打时交换前两个候选"],
   ["completion", "长词补全"],

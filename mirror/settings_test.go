@@ -41,6 +41,36 @@ func Test设置在设备之间双向同步(t *testing.T) {
 	expect(t, "设置不是词库，不应下载", 0, pc.Pull)
 }
 
+func Test关闭的项不同步且保留状态(t *testing.T) {
+	address := start(t)
+	pc, mac := device(t, address, "windows"), device(t, address, "mac")
+	pcValues := settings.Values{"emoji": "false", "english": "true"}
+	macValues := maps.Clone(pcValues)
+	pc.syncSettings(t, "电脑首次同步", pcValues, 0)
+	mac.syncSettings(t, "Mac 首次同步", macValues, 0)
+
+	mac.ExcludedSettings = []string{"emoji"}
+	pcValues["emoji"], pcValues["english"] = "true", "false"
+	pc.syncSettings(t, "在电脑上修改两项", pcValues, 0)
+	mac.syncSettings(t, "只接收没有关闭的项", macValues, 1)
+	if macValues["emoji"] != "false" || macValues["english"] != "false" {
+		t.Fatal(macValues)
+	}
+	mac.ExcludedSettings = nil
+	mac.syncSettings(t, "重新打开后取得其他设备的修改", macValues, 1)
+
+	mac.ExcludedSettings = []string{"emoji"}
+	macValues["emoji"] = "false"
+	mac.syncSettings(t, "关闭后修改", macValues, 0)
+	pc.syncSettings(t, "不上传关闭的项", pcValues, 0)
+	mac.ExcludedSettings = nil
+	mac.syncSettings(t, "重新打开后上传其间的修改", macValues, 0)
+	pc.syncSettings(t, "电脑跟随", pcValues, 1)
+	if pcValues["emoji"] != "false" {
+		t.Fatal(pcValues)
+	}
+}
+
 func Test写入失败时下次重试(t *testing.T) {
 	address := start(t)
 	pc, mac := device(t, address, "windows"), device(t, address, "mac")
