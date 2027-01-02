@@ -158,4 +158,4 @@ scripts/build-mac.sh                                                       # mac
 
 ## 许可
 
-[MIT](LICENSE)
+Copyright © 2026 Sor85。采用 [GPL-3.0](LICENSE) 协议。
