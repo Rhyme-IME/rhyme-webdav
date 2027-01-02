@@ -1,4 +1,4 @@
-package main
+package typing
 
 /*
 #cgo LDFLAGS: -framework CoreGraphics
@@ -10,7 +10,7 @@ static double secondsSinceKey(void) {
 */
 import "C"
 
-// isTyping 判断刚刚是否按过键。系统只提供距上次按键的时间，不需要授权，也不知道按了哪个键。
-func isTyping() bool {
-	return float64(C.secondsSinceKey()) < 2*typingInterval.Seconds()
+// IsActive 判断刚刚是否按过键。系统只提供距上次按键的时间，不需要授权，也不知道按了哪个键。
+func IsActive() bool {
+	return float64(C.secondsSinceKey()) < 2*Interval.Seconds()
 }

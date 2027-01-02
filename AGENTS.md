@@ -12,7 +12,9 @@ Rime 个人词库和万象设置同步：WebDAV 服务端，以及 Windows 小�
 - `settings`：万象设置的读写和合并规则，rhyme-windows 也引用它。设置项的名称和取值与 rhyme-ios 的 `Shared/WanxiangOptions.swift` 一致，合并规则与 `SettingsSync.swift` 一致，修改时两边都要检查。
 - `logs`：读取和清空引擎的日志，供桌面程序显示，rhyme-windows 也引用它。
 - `weasel`：与小狼毫服务的管道通信，rhyme-windows 也引用它。
-- `internal/mirror`：WebDAV 客户端、快照搬运和剪贴板同步。规则与 rhyme-ios 的 `Packages/RimeSync` 一致，修改时两边都要检查。
+- `rime`：读取安装信息，rhyme-windows 也引用它。
+- `typing`：判断是否正在打字，用来避开合并和部署的时机，rhyme-windows 也引用它。
+- `mirror`：WebDAV 客户端、快照搬运和剪贴板同步，rhyme-windows 也引用它。规则与 rhyme-ios 的 `Packages/RimeSync` 一致，修改时两边都要检查。
 - `unraid`：Unraid 容器模板。
 
 ## 验证

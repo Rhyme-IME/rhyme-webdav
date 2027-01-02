@@ -13,8 +13,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Rhyme-IME/rhyme-webdav/internal/mirror"
+	"github.com/Rhyme-IME/rhyme-webdav/mirror"
 	"github.com/Rhyme-IME/rhyme-webdav/settings"
+	"github.com/Rhyme-IME/rhyme-webdav/typing"
 )
 
 func settingsPath(home string) string { return filepath.Join(home, "settings.json") }
@@ -48,7 +49,7 @@ func syncSettings(ctx context.Context, home string, engine frontend, sync *mirro
 func applySettings(home string, engine frontend, changes settings.Values) error {
 	stage("wait")
 	// 部署期间不能输入中文，所以也要等打字停顿。
-	if !waitForPause() {
+	if !typing.WaitForPause() {
 		return errInterrupted
 	}
 	stage("deploy")

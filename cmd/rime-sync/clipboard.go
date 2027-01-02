@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/Rhyme-IME/rhyme-webdav/internal/mirror"
+	"github.com/Rhyme-IME/rhyme-webdav/mirror"
 )
 
 // clipboardInterval 是服务器不支持等待更新时的检查间隔。

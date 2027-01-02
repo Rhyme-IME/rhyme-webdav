@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Rhyme-IME/rhyme-webdav/typing"
 	"github.com/Rhyme-IME/rhyme-webdav/weasel"
 	"go.yaml.in/yaml/v3"
 	"golang.org/x/sys/windows/registry"
@@ -92,7 +93,7 @@ func readRegistry(root registry.Key, path, name string, view uint32) string {
 // 中断是安全的：librime 逐条写入词库，重复合并取较大值，不会累加，下次重新合并即可补全。
 func (w weaselApp) sync(timeout time.Duration) error {
 	stage("wait")
-	if !waitForPause() {
+	if !typing.WaitForPause() {
 		return errInterrupted
 	}
 	stage("merge")
@@ -103,7 +104,7 @@ func (w weaselApp) sync(timeout time.Duration) error {
 	}
 	done := make(chan error, 1)
 	go func() { done <- command.Wait() }()
-	ticker := time.NewTicker(typingInterval)
+	ticker := time.NewTicker(typing.Interval)
 	defer ticker.Stop()
 	expired := time.After(timeout)
 	for {
@@ -117,7 +118,7 @@ func (w weaselApp) sync(timeout time.Duration) error {
 		case <-expired:
 			return errors.New("小狼毫没有在规定时间内完成同步，可能有未关闭的提示窗口")
 		case <-ticker.C:
-			if !isTyping() {
+			if !typing.IsActive() {
 				continue
 			}
 			command.Process.Kill()

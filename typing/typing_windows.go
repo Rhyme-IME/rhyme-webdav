@@ -1,12 +1,12 @@
-package main
+package typing
 
 import "golang.org/x/sys/windows"
 
 var getAsyncKeyState = windows.NewLazySystemDLL("user32.dll").NewProc("GetAsyncKeyState")
 
-// isTyping 判断上次调用之后是否按过字母键。只用于决定是否中断，不记录按了哪个键。
+// IsActive 判断上次调用之后是否按过字母键。只用于决定是否中断，不记录按了哪个键。
 // 鼠标、方向键和 Ctrl+C 一类快捷键不需要输入法，不算打字。
-func isTyping() bool {
+func IsActive() bool {
 	pressed := false
 	for key := 'A'; key <= 'Z'; key++ {
 		// 每个键都要查询一遍，才能清除“上次查询后按过”的标记。

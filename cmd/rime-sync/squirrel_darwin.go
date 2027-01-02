@@ -15,7 +15,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/Rhyme-IME/rhyme-webdav/internal/rime"
+	"github.com/Rhyme-IME/rhyme-webdav/rime"
+	"github.com/Rhyme-IME/rhyme-webdav/typing"
 )
 
 const (
@@ -50,7 +51,7 @@ func (s squirrel) dataDir() string { return s.userDir }
 // sync 让鼠须管合并并导出词库。合并在鼠须管进程内进行，不能中途停止，所以只在打字停顿后开始。
 func (s squirrel) sync(timeout time.Duration) error {
 	stage("wait")
-	if !waitForPause() {
+	if !typing.WaitForPause() {
 		return errInterrupted
 	}
 	stage("merge")

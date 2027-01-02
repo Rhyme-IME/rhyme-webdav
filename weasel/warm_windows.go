@@ -34,7 +34,7 @@ func WarmUp(pipe, app string) error {
 //
 // 会话有意不结束：librime 在最后一个会话结束时释放词库。下次合并会清空所有会话，所以最多只有一个。
 func openWarmSession(pipeName, app string) error {
-	pipe, err := Open("WeaselNamedPipe")
+	pipe, err := Open(pipeName)
 	if err != nil {
 		return err
 	}
