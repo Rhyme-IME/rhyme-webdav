@@ -40,7 +40,7 @@ func syncSettings(ctx context.Context, home string, engine frontend, sync *mirro
 	if err != nil {
 		return 0, err
 	}
-	return sync.SyncSettings(ctx, settingsPath(home), config.Values(), isPrimary, func(changes settings.Values) error {
+	return sync.SyncSettings(ctx, settingsPath(home), config.Values(), func(changes settings.Values) error {
 		return applySettings(home, engine, changes)
 	})
 }

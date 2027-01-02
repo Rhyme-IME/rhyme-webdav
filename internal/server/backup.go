@@ -403,8 +403,8 @@ func (b *backups) deleteDevice(folder string) error {
 	}
 	isEmpty := true
 	for _, entry := range entries {
-		// 剪贴板由各设备共用，不属于这台设备。
-		if entry.IsDir() || entry.Name() == ClipboardFile {
+		// 剪贴板和基准设备的记录由各设备共用，不属于这台设备。
+		if entry.IsDir() || entry.Name() == ClipboardFile || entry.Name() == PrimaryFile {
 			isEmpty = false
 			continue
 		}
@@ -446,7 +446,12 @@ func (u *ui) restoreBackup(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &form) {
 		return
 	}
-	respond(w, u.server.backups.restore(form.ID), "还原失败")
+	err := u.server.backups.restore(form.ID)
+	if err == nil {
+		// 较早的备份中没有基准设备的记录。
+		u.ensurePrimaries()
+	}
+	respond(w, err, "还原失败")
 }
 
 func (u *ui) configureBackups(w http.ResponseWriter, r *http.Request) {
@@ -498,16 +503,25 @@ func (u *ui) deleteDevice(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &form) {
 		return
 	}
-	devices, err := u.devices()
-	if err != nil {
-		respond(w, err, "删除失败")
-		return
-	}
-	if !slices.ContainsFunc(devices, func(d device) bool { return d.Name == form.Device && d.Directory == form.Directory }) {
+	ok, err := u.hasDevice(form.Directory, form.Device)
+	if err == nil && !ok {
 		http.Error(w, "设备不存在", http.StatusNotFound)
 		return
 	}
-	respond(w, u.server.backups.deleteDevice(path.Join(form.Directory, form.Device)), "删除失败")
+	if err == nil {
+		err = u.server.backups.deleteDevice(path.Join(form.Directory, form.Device))
+	}
+	if err == nil {
+		// 删除的是基准设备时，改为其余设备中最早上传的一台。
+		u.ensurePrimaries()
+	}
+	respond(w, err, "删除失败")
+}
+
+// hasDevice 判断设备是否在设备列表中。
+func (u *ui) hasDevice(directory, name string) (bool, error) {
+	devices, err := u.devices()
+	return slices.ContainsFunc(devices, func(d device) bool { return d.Name == name && d.Directory == directory }), err
 }
 
 func decode(w http.ResponseWriter, r *http.Request, form any) bool {

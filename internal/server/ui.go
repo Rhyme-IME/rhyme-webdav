@@ -27,7 +27,7 @@ const (
 	maxEvents      = 30
 )
 
-// ui 是网页界面，可以修改设备名称、删除设备和管理备份。登录凭据只用于这些接口，不能用来访问 WebDAV。
+// ui 是网页界面，可以修改设备名称、选择基准设备、删除设备和管理备份。登录凭据只用于这些接口，不能用来访问 WebDAV。
 type ui struct {
 	server *Handler
 	http   http.Handler
@@ -55,6 +55,8 @@ type device struct {
 	Snapshots []snapshot `json:"snapshots"`
 	// Settings 是设备上传的万象设置，没有上传时为 nil。
 	Settings *deviceSettings `json:"settings"`
+	// Primary 表示首次同步万象设置时以这台设备为准。
+	Primary bool `json:"primary"`
 }
 
 type deviceSettings struct {
@@ -75,6 +77,7 @@ func newUI(server *Handler, files fs.FS) *ui {
 	mux.HandleFunc("POST "+uiPath+"api/logout", u.logout)
 	mux.HandleFunc("POST "+uiPath+"api/rename", u.rename)
 	mux.HandleFunc("POST "+uiPath+"api/delete", u.signedInOnly(u.deleteDevice))
+	mux.HandleFunc("POST "+uiPath+"api/primary", u.signedInOnly(u.setPrimary))
 	mux.HandleFunc("POST "+uiPath+"api/backup", u.signedInOnly(u.createBackup))
 	mux.HandleFunc("POST "+uiPath+"api/backup/restore", u.signedInOnly(u.restoreBackup))
 	mux.HandleFunc("POST "+uiPath+"api/backup/settings", u.signedInOnly(u.configureBackups))
@@ -227,6 +230,7 @@ func (u *ui) devices() ([]device, error) {
 		if index < 0 {
 			index = len(devices)
 			found.Alias = readAlias(files, folder)
+			found.Primary = u.server.readPrimary(found.Directory) == found.Name
 			devices = append(devices, found)
 		}
 		if isSettings {
@@ -262,6 +266,8 @@ func (u *ui) record(r *http.Request, status int) {
 	switch {
 	case path.Base(r.URL.Path) == DeviceNameFile && status < http.StatusBadRequest:
 		// 电脑端每次同步都会读取设备名称，记录下来会淹没词库的活动。
+	case path.Base(r.URL.Path) == PrimaryFile && status < http.StatusBadRequest:
+		// 每次同步万象设置都会读取。
 	case path.Base(r.URL.Path) == SettingsFile && r.Method == http.MethodGet && status < http.StatusBadRequest:
 		// 每次同步都会读取所有设备的设置，只记录修改。
 	case isClipboard(r) && status < http.StatusBadRequest:

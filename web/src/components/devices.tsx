@@ -2,6 +2,7 @@ import { IconAdjustmentsHorizontal, IconAlertTriangle, IconBook2, IconDevices, I
 
 import { Confirm } from "@/components/confirm"
 import { Dictionary } from "@/components/dictionary"
+import { PrimaryDevice } from "@/components/primary-device"
 import { RenameDevice } from "@/components/rename-device"
 import { Settings } from "@/components/settings"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -38,6 +39,14 @@ export function Devices({ status, onChange }: { status: Status; onChange: () => 
             </AlertDescription>
           </Alert>
         )}
+        {directories.map((directory) => (
+          <PrimaryDevice
+            key={directory}
+            devices={devices.filter((device) => device.directory === directory)}
+            directory={directories.length > 1 ? directory || "根目录" : undefined}
+            onChange={onChange}
+          />
+        ))}
         {devices.length === 0 ? (
           <Empty>
             <EmptyHeader>

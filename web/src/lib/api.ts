@@ -8,6 +8,8 @@ export type Device = {
   snapshots: Snapshot[]
   /** 设备上传的万象设置，没有上传时为 null。 */
   settings: { modified: string; items: Record<string, { value: string; time: number }> } | null
+  /** 首次同步万象设置时以这台设备为准。 */
+  primary: boolean
 }
 export type Activity = {
   time: string
@@ -74,6 +76,8 @@ export const rename = (device: Device, alias: string) =>
   post("rename", { directory: device.directory, device: device.name, alias })
 
 export const deleteDevice = (device: Device) => post("delete", { directory: device.directory, device: device.name })
+
+export const setPrimary = (device: Device) => post("primary", { directory: device.directory, device: device.name })
 
 export const createBackup = () => post("backup")
 

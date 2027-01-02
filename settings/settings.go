@@ -13,38 +13,38 @@ type Values map[string]string
 // Item 是一项设置和它的修改时间。
 type Item struct {
 	Value string `json:"value"`
-	// Time 是 Unix 毫秒。0 表示从未修改过的初始值，不上传，也不覆盖其他设备。
+	// Time 是 Unix 毫秒。0 表示从未修改过的初始值，不上传，也不覆盖其他设备。小于 editTime 的是已上传的初始值。
 	Time int64 `json:"time"`
 }
 
 // Items 是一台设备的全部设置。
 type Items map[string]Item
 
-// primaryTime 是主设备初始值的时间。它比其他设备的初始值新，但比任何一次真正的修改旧。
-const primaryTime = 1
+// editTime 以下的时间不是真正的时间，而是初始值的序号，由首次同步的设备补上。序号大的优先，但都比任何一次真正的修改旧。
+const editTime = 1000
 
 // Merge 合并本机和其他设备的设置。
 //
 // local 是本机现在的取值，state 是上次同步后的结果，两者不同说明用户改过。
-// primary 表示首次同步时以本机为准。accepts 判断本机能否使用其他设备的取值。
+// remote 是服务器上各设备的设置，以设备 ID 为键，包含本机上次上传的。device 是本机的设备 ID。
+// primary 是首次同步时作为基准的设备，没有指定时为空。accepts 判断本机能否使用其他设备的取值。
 // 返回合并结果，以及需要写入本机的部分。
-func Merge(local Values, state Items, remote []Items, now int64, primary bool, accepts func(key, value string) bool) (Items, Values) {
+func Merge(local Values, state Items, remote map[string]Items, device, primary string, now int64, accepts func(key, value string) bool) (Items, Values) {
 	merged, changes := Items{}, Values{}
 	for key, value := range local {
 		item, known := state[key]
 		switch {
-		case !known && primary:
-			item = Item{value, primaryTime}
-		case !known:
-			item = Item{value, 0}
-		case item.Value != value:
+		case known && item.Value != value:
 			// 其他设备的时钟可能偏快，本机的新修改仍要排在已知的修改之后。
 			item = Item{value, max(now, item.Time+1)}
+		case item.Time == 0:
+			item = Item{value, initialTime(key, remote, device, primary)}
 		}
-		for _, items := range remote {
+		source := device
+		for name, items := range remote {
 			other, ok := items[key]
-			if ok && isNewer(other, item) && accepts(key, other.Value) {
-				item = other
+			if ok && isNewer(other, item, name == primary, source == primary) && accepts(key, other.Value) {
+				item, source = other, name
 			}
 		}
 		merged[key] = item
@@ -55,9 +55,34 @@ func Merge(local Values, state Items, remote []Items, now int64, primary bool, a
 	return merged, changes
 }
 
-// isNewer 在时间相同时比较取值，保证各设备得到同样的结果。
-func isNewer(a, b Item) bool {
-	return a.Time > b.Time || a.Time == b.Time && a.Time > 0 && a.Value > b.Value
+// initialTime 返回本机初始值的序号，0 表示不上传，采用服务器上已有的。
+//
+// 服务器上没有这一项时由本机补上。本机是基准并且第一次上传这一项时，排在其他设备的初始值之后，但不覆盖真正的修改。
+func initialTime(key string, remote map[string]Items, device, primary string) int64 {
+	var latest int64
+	for _, items := range remote {
+		latest = max(latest, items[key].Time)
+	}
+	_, uploaded := remote[device][key]
+	if latest == 0 || device == primary && !uploaded && latest < editTime {
+		return min(latest+1, editTime-1)
+	}
+	return 0
+}
+
+// isNewer 在时间相同时也有确定的结果，保证各设备得到同样的设置。
+//
+// 两台设备同时首次同步时，初始值的序号相同，以基准设备为准，其余情况比较取值。
+func isNewer(a, b Item, aIsPrimary, bIsPrimary bool) bool {
+	switch {
+	case a.Time != b.Time:
+		return a.Time > b.Time
+	case a.Time <= 0:
+		return false
+	case a.Time < editTime && aIsPrimary != bIsPrimary:
+		return aIsPrimary
+	}
+	return a.Value > b.Value
 }
 
 // Published 返回可以上传的部分，不包含从未修改过的初始值。

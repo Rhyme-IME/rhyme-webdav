@@ -14,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/net/webdav"
@@ -48,6 +49,8 @@ type Handler struct {
 	// clipboard 通知等待剪贴板更新的请求。
 	clipboard broadcast
 	backups   *backups
+	// primary 让选择基准设备的操作依次进行，两台设备同时首次上传时只记录一台。
+	primary sync.Mutex
 }
 
 // New 准备数据目录并返回 HTTP 处理器。
@@ -87,6 +90,8 @@ func New(config Config) (_ *Handler, err error) {
 		return nil, err
 	}
 	handler.ui = newUI(handler, config.UI)
+	// 升级前上传的设置还没有记录基准设备。
+	handler.ui.ensurePrimaries()
 	return handler, nil
 }
 
@@ -197,6 +202,12 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, name string) {
 	}
 	if isClipboard(r) {
 		h.clipboard.send(false)
+	}
+	if device, file := path.Split(name); file == SettingsFile && device != "" {
+		// 设置已经保存，没有记录基准设备不算上传失败，下次上传时会再试。
+		if err := h.ensurePrimary(path.Dir(path.Clean(device))); err != nil {
+			slog.Error("记录基准设备失败", "path", name, "error", err)
+		}
 	}
 	if created {
 		w.WriteHeader(http.StatusCreated)

@@ -91,8 +91,8 @@ export function Settings({ device, items }: Props) {
                     <TableCell className="break-all whitespace-normal">{titles.get(key) ?? key}</TableCell>
                     <TableCell className="break-all whitespace-normal">{values.get(item.value) ?? item.value}</TableCell>
                     <TableCell className="text-right text-muted-foreground tabular-nums">
-                      {/* 首次同步时发布的初始值没有真正的修改时间，记为 1。 */}
-                      {item.time > 1 ? formatTime(new Date(item.time).toISOString()) : "初始值"}
+                      {/* 首次同步时上传的初始值没有真正的修改时间，用小于 1000 的序号表示，与 settings/settings.go 的 editTime 一致。 */}
+                      {item.time >= 1000 ? formatTime(new Date(item.time).toISOString()) : "初始值"}
                     </TableCell>
                   </TableRow>
                 ))}

@@ -11,9 +11,6 @@ import (
 	"syscall"
 )
 
-// isPrimary 表示首次同步设置时以本机为准。Mac 首次同步时采用其他设备的设置。
-const isPrimary = false
-
 // homePath 不放在 Caches 中，系统会清理那里的文件。
 func homePath() (string, error) {
 	support, err := os.UserConfigDir()

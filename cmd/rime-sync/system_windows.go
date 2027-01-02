@@ -11,9 +11,6 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// isPrimary 表示首次同步设置时以本机为准。
-const isPrimary = true
-
 func homePath() (string, error) {
 	local, err := os.UserCacheDir()
 	return filepath.Join(local, "rime-sync"), err
