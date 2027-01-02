@@ -3,8 +3,6 @@
 /data/
 /dist/
 *.exe
-/desktop/bin/
-/desktop/obj/
 .DS_Store
 /web/node_modules/
 /web/dist/*

@@ -30,9 +30,13 @@ jobs:
         working-directory: web
       - run: test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...
 
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 30
+  # mirror、settings、weasel 等公共包由 RimeSync 和 rhyme-windows 引用，其中有只在 Windows 或 macOS 上编译的代码。
+  packages:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -40,44 +44,9 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test ./...
-      - run: go build -trimpath -ldflags="-s -w" -o dist/rime-sync.exe ./cmd/rime-sync
-      - run: dotnet build desktop -c Release -o dist/desktop
-      - run: Copy-Item dist/desktop/RimeSync.exe dist/
-      - name: 用真实的小狼毫测试同步
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./scripts/test-weasel.ps1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screenshots
-          path: dist/screenshots
-          if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rime-sync-windows
-          path: dist/RimeSync.exe
-
-  mac:
-    runs-on: macos-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - run: go vet ./... && go test ./...
-      - run: scripts/build-mac.sh
-      # 压缩包保留可执行权限和签名，直接上传目录会丢失。
-      - run: ditto -c -k --keepParent dist/RimeSync.app dist/RimeSync-mac.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rime-sync-mac
-          path: dist/RimeSync-mac.zip
 
   image:
-    needs: [test, windows, mac]
+    needs: [test, packages]
     runs-on: ubuntu-latest
     permissions:
       contents: read
