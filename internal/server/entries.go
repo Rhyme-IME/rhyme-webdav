@@ -31,10 +31,6 @@ type entry struct {
 // entries 按次数从多到少返回一页词条。
 func (u *ui) entries(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if !u.signedIn(r) {
-		http.Error(w, "需要登录", http.StatusUnauthorized)
-		return
-	}
 	form := r.URL.Query()
 	name, ok := cleanPath(form.Get("directory") + "/" + form.Get("device") + "/" + form.Get("name") + snapshotSuffix)
 	page, err := strconv.Atoi(cmp.Or(form.Get("page"), "0"))

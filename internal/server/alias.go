@@ -1,10 +1,8 @@
 package server
 
 import (
-	"encoding/json"
 	"io"
 	"io/fs"
-	"log/slog"
 	"net/http"
 	"path"
 	"strings"
@@ -22,13 +20,8 @@ const (
 
 // rename 修改设备的显示名称，不改变目录名。名称留空表示恢复为设备 ID。
 func (u *ui) rename(w http.ResponseWriter, r *http.Request) {
-	if !u.signedIn(r) {
-		http.Error(w, "需要登录", http.StatusUnauthorized)
-		return
-	}
 	var form struct{ Directory, Device, Alias string }
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&form); err != nil {
-		http.Error(w, "请求无效", http.StatusBadRequest)
+	if !decode(w, r, &form) {
 		return
 	}
 	alias := strings.TrimSpace(form.Alias)
@@ -45,12 +38,7 @@ func (u *ui) rename(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "设备不存在", http.StatusNotFound)
 		return
 	}
-	if err := u.server.replace(path.Join(filesDir, folder, DeviceNameFile), strings.NewReader(alias)); err != nil {
-		slog.Error("保存设备名称失败", "path", folder, "error", err)
-		http.Error(w, "保存失败", http.StatusInternalServerError)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	respond(w, u.server.replace(path.Join(filesDir, folder, DeviceNameFile), strings.NewReader(alias)), "保存设备名称失败")
 }
 
 // readAlias 读取设备名称。文件可以由任意客户端写入，所以限制长度并去掉控制字符。

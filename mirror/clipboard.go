@@ -41,9 +41,9 @@ type Clipboard struct {
 
 // Copied 是本机剪贴板中的文字。
 type Copied struct {
-	Text string `json:"text"`
+	Text string
 	// Initial 表示启动时剪贴板里已有的内容，不一定是新复制的。
-	Initial bool `json:"initial"`
+	Initial bool
 }
 
 type clipboardState struct {

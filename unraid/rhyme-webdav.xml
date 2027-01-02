@@ -7,7 +7,7 @@
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
   <Project>https://github.com/Rhyme-IME/rhyme-webdav</Project>
-  <Overview>在手机与电脑之间同步 Rime 个人词库的 WebDAV 服务。</Overview>
+  <Overview>在手机与电脑之间同步 Rime 个人词库和万象设置的 WebDAV 服务。</Overview>
   <WebUI>http://[IP]:[PORT:8080]/</WebUI>
   <ExtraParams>--restart=unless-stopped --read-only --security-opt=no-new-privileges:true --cap-drop=ALL --log-opt=max-size=10m --log-opt=max-file=3</ExtraParams>
   <Config Name="端口" Target="8080" Default="5005" Mode="tcp" Description="WebDAV 和网页界面的端口" Type="Port" Display="always" Required="true" Mask="false">5005</Config>

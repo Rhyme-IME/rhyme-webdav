@@ -77,7 +77,7 @@ func newUI(server *Handler, files fs.FS) *ui {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+uiPath+"api/login", u.login)
 	mux.HandleFunc("POST "+uiPath+"api/logout", u.logout)
-	mux.HandleFunc("POST "+uiPath+"api/rename", u.rename)
+	mux.HandleFunc("POST "+uiPath+"api/rename", u.signedInOnly(u.rename))
 	mux.HandleFunc("POST "+uiPath+"api/account", u.signedInOnly(u.changeAccount))
 	mux.HandleFunc("POST "+uiPath+"api/delete", u.signedInOnly(u.deleteDevice))
 	mux.HandleFunc("POST "+uiPath+"api/primary", u.signedInOnly(u.setPrimary))
@@ -85,8 +85,8 @@ func newUI(server *Handler, files fs.FS) *ui {
 	mux.HandleFunc("POST "+uiPath+"api/backup/restore", u.signedInOnly(u.restoreBackup))
 	mux.HandleFunc("POST "+uiPath+"api/backup/settings", u.signedInOnly(u.configureBackups))
 	mux.HandleFunc("GET "+uiPath+"api/backup/file", u.signedInOnly(u.downloadBackup))
-	mux.HandleFunc("GET "+uiPath+"api/status", u.status)
-	mux.HandleFunc("GET "+uiPath+"api/entries", u.entries)
+	mux.HandleFunc("GET "+uiPath+"api/status", u.signedInOnly(u.status))
+	mux.HandleFunc("GET "+uiPath+"api/entries", u.signedInOnly(u.entries))
 	mux.Handle("GET "+uiPath, http.StripPrefix(uiPath, static(files)))
 	u.http = http.NewCrossOriginProtection().Handler(mux)
 	return u
@@ -112,8 +112,7 @@ func static(files fs.FS) http.Handler {
 
 func (u *ui) login(w http.ResponseWriter, r *http.Request) {
 	var account struct{ Username, Password string }
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&account); err != nil {
-		http.Error(w, "请求无效", http.StatusBadRequest)
+	if !decode(w, r, &account) {
 		return
 	}
 	if !u.server.matches(account.Username, account.Password) {
@@ -175,10 +174,6 @@ func (u *ui) signedInOnly(next http.HandlerFunc) http.HandlerFunc {
 
 func (u *ui) status(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if !u.signedIn(r) {
-		http.Error(w, "需要登录", http.StatusUnauthorized)
-		return
-	}
 	devices, err := u.devices()
 	if err != nil {
 		slog.Error("读取词库列表失败", "error", err)
