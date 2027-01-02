@@ -12,6 +12,6 @@
   <ExtraParams>--restart=unless-stopped --read-only --security-opt=no-new-privileges:true --cap-drop=ALL --log-opt=max-size=10m --log-opt=max-file=3</ExtraParams>
   <Config Name="端口" Target="8080" Default="5005" Mode="tcp" Description="WebDAV 和网页界面的端口" Type="Port" Display="always" Required="true" Mask="false">5005</Config>
   <Config Name="数据目录" Target="/data" Default="/mnt/user/System/appdata/rime-webdav" Mode="rw" Description="词库保存在其中的 files 目录。目录所有者需要是 nobody:users" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/System/appdata/rime-webdav</Config>
-  <Config Name="用户名" Target="DAV_USERNAME" Default="rime" Mode="" Description="" Type="Variable" Display="always" Required="true" Mask="false">rime</Config>
-  <Config Name="密码" Target="DAV_PASSWORD" Default="" Mode="" Description="至少 8 个字符" Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="用户名" Target="DAV_USERNAME" Default="rime" Mode="" Description="首次启动时的用户名，之后可以在网页中修改" Type="Variable" Display="always" Required="true" Mask="false">rime</Config>
+  <Config Name="密码" Target="DAV_PASSWORD" Default="" Mode="" Description="首次启动时的密码，至少 8 个字符，之后可以在网页中修改。忘记密码时在这里换成另一个密码" Type="Variable" Display="always" Required="true" Mask="true"/>
 </Container>

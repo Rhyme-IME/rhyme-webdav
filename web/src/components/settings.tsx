@@ -1,5 +1,3 @@
-import { IconSearch } from "@tabler/icons-react"
-
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -57,7 +55,7 @@ const order = [...titles.keys()]
 type Props = { device: Device; items: NonNullable<Device["settings"]>["items"] }
 
 export function Settings({ device, items }: Props) {
-  const name = device.alias || device.name
+  const deviceTitle = device.alias || device.name
   // 较新的客户端可能上传这里还不认识的设置项，排在最后并显示原名。
   const position = (key: string) => (titles.has(key) ? order.indexOf(key) : order.length)
   const rows = Object.entries(items).sort(([a], [b]) => position(a) - position(b) || a.localeCompare(b))
@@ -65,22 +63,21 @@ export function Settings({ device, items }: Props) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" aria-label={`查看 ${name} 的万象设置`}>
-          <IconSearch data-icon="inline-start" />
-          查看
+        <Button variant="outline" aria-label={`查看设置，来自 ${deviceTitle}`}>
+          查看设置
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader className="pr-6">
           <DialogTitle>万象设置</DialogTitle>
-          <DialogDescription>来自 {name}。同一项在多台设备上不同时，以最后修改的为准</DialogDescription>
+          <DialogDescription className="wrap-anywhere">来自 {deviceTitle}。同一项在多台设备上不同时，以最后修改的为准</DialogDescription>
         </DialogHeader>
-        <ScrollArea className="-mx-4 h-[55dvh]">
-          <div className="px-4">
+        <ScrollArea className="-mx-6 h-[60dvh]">
+          <div className="px-6">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>设置</TableHead>
+                  <TableHead>设置项</TableHead>
                   <TableHead>取值</TableHead>
                   <TableHead className="text-right">修改时间</TableHead>
                 </TableRow>
@@ -88,8 +85,8 @@ export function Settings({ device, items }: Props) {
               <TableBody>
                 {rows.map(([key, item]) => (
                   <TableRow key={key}>
-                    <TableCell className="break-all whitespace-normal">{titles.get(key) ?? key}</TableCell>
-                    <TableCell className="break-all whitespace-normal">{values.get(item.value) ?? item.value}</TableCell>
+                    <TableCell>{titles.get(key) ?? key}</TableCell>
+                    <TableCell>{values.get(item.value) ?? item.value}</TableCell>
                     <TableCell className="text-right text-muted-foreground tabular-nums">
                       {/* 首次同步时上传的初始值没有真正的修改时间，用小于 1000 的序号表示，与 settings/settings.go 的 editTime 一致。 */}
                       {item.time >= 1000 ? formatTime(new Date(item.time).toISOString()) : "初始值"}

@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/net/webdav"
@@ -31,7 +32,8 @@ const (
 
 // Config 是服务的全部设置。
 type Config struct {
-	DataDir  string
+	DataDir string
+	// Username 和 Password 是部署时设置的账号，在网页中修改后不再使用，见 loadAccount。
 	Username string
 	Password string
 	// FailureDelay 是登录失败后的等待时间，用来减慢密码猜测。
@@ -51,6 +53,7 @@ type Handler struct {
 	backups   *backups
 	// primary 让选择基准设备的操作依次进行，两台设备同时首次上传时只记录一台。
 	primary sync.Mutex
+	account atomic.Pointer[credentials]
 }
 
 // New 准备数据目录并返回 HTTP 处理器。
@@ -86,6 +89,11 @@ func New(config Config) (_ *Handler, err error) {
 			LockSystem: webdav.NewMemLS(),
 		},
 	}
+	account, err := handler.loadAccount()
+	if err != nil {
+		return nil, err
+	}
+	handler.account.Store(account)
 	if handler.backups, err = newBackups(handler); err != nil {
 		return nil, err
 	}
@@ -159,12 +167,13 @@ func (h *Handler) authorized(r *http.Request) bool {
 }
 
 func (h *Handler) matches(username, password string) bool {
-	// 先取摘要再比较，耗时与内容和长度都无关。
-	userOK := equal(username, h.config.Username)
-	passwordOK := equal(password, h.config.Password)
-	return userOK && passwordOK
+	return h.account.Load().matches(username, password)
 }
 
+// username 返回当前的用户名。
+func (h *Handler) username() string { return h.account.Load().username }
+
+// equal 先取摘要再比较，耗时与内容和长度都无关。
 func equal(a, b string) bool {
 	x, y := sha256.Sum256([]byte(a)), sha256.Sum256([]byte(b))
 	return subtle.ConstantTimeCompare(x[:], y[:]) == 1

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react"
 import { IconPencil } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
@@ -40,8 +40,8 @@ export function RenameDevice({ device, onChange }: Props) {
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={`修改 ${device.alias || device.name} 的名称`}>
-          <IconPencil />
+        <Button variant="ghost" size="icon" title="改名" aria-label={`改名 ${device.alias || device.name}`} className="text-muted-foreground hover:text-primary">
+          <IconPencil className="size-[18px]" />
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -53,10 +53,13 @@ export function RenameDevice({ device, onChange }: Props) {
           <Field data-invalid={!!error || undefined}>
             <FieldLabel htmlFor="alias">名称</FieldLabel>
             <Input id="alias" name="alias" defaultValue={device.alias} maxLength={40} autoComplete="off" aria-invalid={!!error} />
-            <FieldDescription>只用于显示，不影响同步。留空时显示设备 ID。</FieldDescription>
+            <FieldDescription>只用于显示，不影响同步。最多 40 个字符，留空时显示设备 ID。</FieldDescription>
             <FieldError>{error}</FieldError>
           </Field>
           <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">取消</Button>
+            </DialogClose>
             <Button type="submit" disabled={pending}>
               {pending && <Spinner data-icon="inline-start" />}
               保存

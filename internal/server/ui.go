@@ -27,10 +27,12 @@ const (
 	maxEvents      = 30
 )
 
-// ui 是网页界面，可以修改设备名称、选择基准设备、删除设备和管理备份。登录凭据只用于这些接口，不能用来访问 WebDAV。
+// ui 是网页界面，可以修改账号和设备名称、选择基准设备、删除设备和管理备份。登录凭据只用于这些接口，不能用来访问 WebDAV。
 type ui struct {
 	server *Handler
 	http   http.Handler
+	// accountMu 让修改账号的请求依次进行，后一个请求要用新密码验证。
+	accountMu sync.Mutex
 
 	mu       sync.Mutex
 	sessions map[string]time.Time
@@ -76,6 +78,7 @@ func newUI(server *Handler, files fs.FS) *ui {
 	mux.HandleFunc("POST "+uiPath+"api/login", u.login)
 	mux.HandleFunc("POST "+uiPath+"api/logout", u.logout)
 	mux.HandleFunc("POST "+uiPath+"api/rename", u.rename)
+	mux.HandleFunc("POST "+uiPath+"api/account", u.signedInOnly(u.changeAccount))
 	mux.HandleFunc("POST "+uiPath+"api/delete", u.signedInOnly(u.deleteDevice))
 	mux.HandleFunc("POST "+uiPath+"api/primary", u.signedInOnly(u.setPrimary))
 	mux.HandleFunc("POST "+uiPath+"api/backup", u.signedInOnly(u.createBackup))
@@ -194,7 +197,7 @@ func (u *ui) status(w http.ResponseWriter, r *http.Request) {
 	slices.Reverse(events)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	json.NewEncoder(w).Encode(map[string]any{
-		"username": u.server.config.Username, "devices": devices, "events": events, "backups": backups,
+		"username": u.server.username(), "devices": devices, "events": events, "backups": backups,
 	})
 }
 

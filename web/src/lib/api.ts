@@ -89,6 +89,9 @@ export const backupUrl = (backup: Backup) => "api/backup/file?" + new URLSearchP
 
 export const login = (username: string, password: string) => post("login", { username, password })
 
+export const changeAccount = (username: string, current: string, password: string) =>
+  post("account", { username, current, password })
+
 export const logout = () => post("logout")
 
 /** 万象拼音各词库的中文名，只用于显示，请求时仍用原名。 */
@@ -105,25 +108,47 @@ export function dictionaryTitle(name: string) {
   return dictionaryTitles.get(name) ?? name
 }
 
-/** 把路径中的设备 ID 换成设备名称。 */
+const snapshotSuffix = ".userdb.txt"
+const settingsFile = "wanxiang-settings.json"
+
+/** 显示活动涉及的文件。设备的词库和设置显示为名称，其他文件显示路径。 */
 export function displayPath(path: string, devices: Device[]) {
+  const hasManyDirectories = new Set(devices.map((device) => device.directory)).size > 1
   for (const { directory, name, alias } of devices) {
-    const parent = directory && directory + "/"
-    const folder = `${parent}${name}/`
-    if (alias && path.startsWith(folder)) return `${parent}${alias}/${path.slice(folder.length)}`
+    const folder = `${directory && directory + "/"}${name}/`
+    if (!path.startsWith(folder)) continue
+    const file = path.slice(folder.length)
+    const title = file === settingsFile ? "万象设置" : file.endsWith(snapshotSuffix) ? dictionaryTitle(file.slice(0, -snapshotSuffix.length)) : file
+    return [...(hasManyDirectories ? [directoryTitle(directory)] : []), alias || name, title].join(" / ")
   }
   return path
 }
 
-const time = new Intl.DateTimeFormat("zh-CN", {
-  month: "long",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-})
+export function directoryTitle(directory: string) {
+  return directory || "根目录"
+}
+
+const day = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric" })
+const minutes = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+const seconds = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
+
+function formatDay(date: Date) {
+  const now = new Date()
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+  if (date.toDateString() === now.toDateString()) return "今天"
+  return date.toDateString() === yesterday.toDateString() ? "昨天" : day.format(date)
+}
 
 export function formatTime(value: string) {
-  return time.format(new Date(value))
+  const date = new Date(value)
+  return `${formatDay(date)} ${minutes.format(date)}`
+}
+
+/** 精确到秒，当天的只显示时间。 */
+export function formatSeconds(value: string) {
+  const date = new Date(value)
+  const name = formatDay(date)
+  return (name === "今天" ? "" : name + " ") + seconds.format(date)
 }
 
 export function formatSize(bytes: number) {

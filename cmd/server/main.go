@@ -17,8 +17,6 @@ import (
 	"github.com/Rhyme-IME/rhyme-webdav/web"
 )
 
-const minPasswordLength = 8
-
 func main() {
 	address := env("LISTEN_ADDR", ":8080")
 	run := serve
@@ -34,8 +32,8 @@ func main() {
 
 func serve(address string) error {
 	password := os.Getenv("DAV_PASSWORD")
-	if len(password) < minPasswordLength {
-		return fmt.Errorf("DAV_PASSWORD 至少需要 %d 个字符", minPasswordLength)
+	if len(password) < server.MinPasswordLength {
+		return fmt.Errorf("DAV_PASSWORD 至少需要 %d 个字符", server.MinPasswordLength)
 	}
 	handler, err := server.New(server.Config{
 		DataDir: env("DATA_DIR", "/data"), Username: env("DAV_USERNAME", "rime"), Password: password,
